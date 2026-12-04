@@ -8,6 +8,12 @@
 - Badges are informational UI; the API remains authoritative for access control.
 - Preserve compact badges in the sidebar and responsive wrapping in profile and table views.
 
+## Header session actions
+
+- Render Logout in the top-right header immediately after the Light/Dark mode control, not in the sidebar.
+- Keep the icon and label on desktop; collapse it to an accessible icon-only touch target on mobile.
+- Notification, theme, and logout actions must remain grouped and right-aligned responsively.
+
 ## Ownership
 
 This repository contains only the React/Vite client. The Express/Prisma service lives in `ronald-amancio/rally-court-api`.
