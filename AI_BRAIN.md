@@ -1,5 +1,13 @@
 # Rally Court Web AI Brain
 
+## Authenticated role visibility
+
+- Display the signed-in user's authenticated role or roles beneath their name in the sidebar account card.
+- The profile dialog and User Management grid use the same role-badge component so multi-role accounts remain clear everywhere.
+- Read role labels from the API profile's `role` and `roles` fields. Never infer a role from navigation visibility or client-side routes.
+- Badges are informational UI; the API remains authoritative for access control.
+- Preserve compact badges in the sidebar and responsive wrapping in profile and table views.
+
 ## Ownership
 
 This repository contains only the React/Vite client. The Express/Prisma service lives in `ronald-amancio/rally-court-api`.
@@ -17,4 +25,3 @@ This repository contains only the React/Vite client. The Express/Prisma service 
 - Target: Vercel free tier.
 - Build: `npm run build`.
 - Output: `dist`.
-
