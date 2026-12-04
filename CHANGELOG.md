@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.2 - 2026-12-05
+
+- Moved Logout beside the Light/Dark mode control in the header.
+- Added responsive icon-only behavior for small screens.
+- Improved narrow-screen header action spacing and accessibility.
+
 ## 0.1.1 - 2026-12-05
 
 - Added signed-in user role badges to the sidebar account card.
