@@ -14,6 +14,13 @@
 - Keep the icon and label on desktop; collapse it to an accessible icon-only touch target on mobile.
 - Notification, theme, and logout actions must remain grouped and right-aligned responsively.
 
+## Reservation calendar views
+
+- Month view is the detailed booking calendar and Year view is its collapsible annual overview.
+- Year view renders all 12 months as responsive cards with weekday initials and date-only buttons.
+- Preserve reservation, holiday, closure, and fully reserved color states in both views.
+- Clicking an annual date opens its detailed month; reservation creation remains in Month view and uses existing validation.
+
 ## Ownership
 
 This repository contains only the React/Vite client. The Express/Prisma service lives in `ronald-amancio/rally-court-api`.
