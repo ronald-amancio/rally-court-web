@@ -1,5 +1,11 @@
 # Project Status
 
+## December 5, 2026 - Responsive header logout
+
+- Moved Logout from the sidebar to the header beside the theme control.
+- Added desktop label and mobile icon-only layouts with accessible labeling.
+- Adjusted narrow-screen header action sizing and spacing.
+
 ## December 5, 2026
 
 - Added authenticated role badges to the current-user sidebar card.
