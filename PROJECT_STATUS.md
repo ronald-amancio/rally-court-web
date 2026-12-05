@@ -1,5 +1,11 @@
 # Project Status
 
+## December 5, 2026 - Reservation lifecycle UI
+
+- Added clickable reservation references, schedule editing, and controlled cancellation actions.
+- Added API-driven one-hour cutoff visibility and cancellation-credit confirmation.
+- Added administrator Reservation policy settings for cutoff minutes and deduction percentage.
+
 ## December 5, 2026 - Collapsible yearly reservation calendar
 
 - Added Month and Year scheduler modes.

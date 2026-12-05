@@ -1,176 +1,4408 @@
-import { BarChart3, Bell, CalendarDays, ChevronLeft, ChevronRight, LayoutDashboard, LogOut, Menu, Moon, Package, Plus, Settings, ShieldCheck, ShoppingCart, Sun, Trash2, Users, X } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import type * as React from 'react';
-import QRCode from 'react-qr-code';
-import { Navigate, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { ReservationCalendar, type CalendarHoliday, type CalendarReservation } from './ReservationCalendar';
-import { HolidaySettings } from './HolidaySettings';
+import {
+  BarChart3,
+  Bell,
+  CalendarDays,
+  ChevronLeft,
+  ChevronRight,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  Moon,
+  Package,
+  Plus,
+  Settings,
+  ShieldCheck,
+  ShoppingCart,
+  Sun,
+  Trophy,
+  Trash2,
+  Users,
+  X,
+} from "lucide-react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
+import type * as React from "react";
+import QRCode from "react-qr-code";
+import {
+  Navigate,
+  NavLink,
+  Route,
+  Routes,
+  useLocation,
+  useNavigate,
+} from "react-router-dom";
+import {
+  ReservationCalendar,
+  type CalendarHoliday,
+  type CalendarReservation,
+} from "./ReservationCalendar";
+import { HolidaySettings } from "./HolidaySettings";
 
 const SESSION_TIMEOUT_MS = 5 * 60 * 1000;
 const SESSION_WARNING_MS = 4 * 60 * 1000;
-type Role = 'Super Administrator' | 'Administrator' | 'Court Manager' | 'Cashier' | 'Inventory Staff' | 'Customer';
-const SYSTEM_ROLES: Role[] = ['Super Administrator', 'Administrator', 'Court Manager', 'Cashier', 'Inventory Staff', 'Customer'];
-type ProfileData = { id: string; name: string; email: string; phone?: string; role: string; roles?: string[]; status: string; classification?: string; reservations?: number; totalSpentMinor?: number; joinedAt?: string; address?: string; bio?: string; birthDate?: string; avatarUrl?: string };
-type UserRow = ProfileData & { roles: Role[]; status: 'ACTIVE' | 'SUSPENDED' };
-type Product = { id: string; name: string; category: string; sku: string; barcode?:string;imageUrl?:string;description?:string; priceMinor: number; stockQuantity: number; status: string };
-type DemoPaymentData={saleId?:string;reservationId?:string;provider:string;reference:string;amountMinor:number};
-type CourtData={id:string;name:string;type:string;description?:string;location?:string;imageUrl?:string;amenities:string[];baseRateMinor:number;status:string;availability:Array<{dayOfWeek:number;openTime:string;closeTime:string}>;closures:Array<{startsAt:string;endsAt:string;reason:string}>};
-type ReportParameter={name:string;label:string;type:'date'|'select'|'number'|'text';required?:boolean;defaultValue?:string;options?:Array<{label:string;value:string}>};
-type ReportDefinition={id:string;category:'Sales'|'Inventory'|'Users';title:string;description:string;parameters:ReportParameter[]};
+type Role =
+  | "Super Administrator"
+  | "Administrator"
+  | "Court Manager"
+  | "Cashier"
+  | "Inventory Staff"
+  | "Customer";
+const SYSTEM_ROLES: Role[] = [
+  "Super Administrator",
+  "Administrator",
+  "Court Manager",
+  "Cashier",
+  "Inventory Staff",
+  "Customer",
+];
+type ProfileData = {
+  id: string;
+  name: string;
+  email: string;
+  phone?: string;
+  role: string;
+  roles?: string[];
+  status: string;
+  classification?: string;
+  reservations?: number;
+  totalSpentMinor?: number;
+  joinedAt?: string;
+  address?: string;
+  bio?: string;
+  birthDate?: string;
+  avatarUrl?: string;
+};
+type UserRow = ProfileData & { roles: Role[]; status: "ACTIVE" | "SUSPENDED" };
+type Product = {
+  id: string;
+  name: string;
+  category: string;
+  sku: string;
+  barcode?: string;
+  imageUrl?: string;
+  description?: string;
+  priceMinor: number;
+  stockQuantity: number;
+  status: string;
+};
+type DemoPaymentData = {
+  saleId?: string;
+  reservationId?: string;
+  provider: string;
+  reference: string;
+  amountMinor: number;
+};
+type CourtData = {
+  id: string;
+  name: string;
+  type: string;
+  description?: string;
+  location?: string;
+  imageUrl?: string;
+  amenities: string[];
+  baseRateMinor: number;
+  status: string;
+  availability: Array<{
+    dayOfWeek: number;
+    openTime: string;
+    closeTime: string;
+  }>;
+  closures: Array<{ startsAt: string; endsAt: string; reason: string }>;
+};
+type ReportParameter = {
+  name: string;
+  label: string;
+  type: "date" | "select" | "number" | "text";
+  required?: boolean;
+  defaultValue?: string;
+  options?: Array<{ label: string; value: string }>;
+};
+type ReportDefinition = {
+  id: string;
+  category: "Sales" | "Inventory" | "Users";
+  title: string;
+  description: string;
+  parameters: ReportParameter[];
+};
 
-function ReservationItemsGrid({products,quantities,onChange}:{products:Product[];quantities:Record<string,number>;onChange:(next:Record<string,number>)=>void}){const [open,setOpen]=useState(false);const [search,setSearch]=useState('');const selected=products.filter(item=>(quantities[item.id]??0)>0);const matches=products.filter(item=>`${item.name} ${item.category} ${item.sku} ${item.barcode??''} ${item.description??''}`.toLowerCase().includes(search.trim().toLowerCase()));const setQuantity=(id:string,quantity:number)=>onChange({...quantities,[id]:Math.max(0,quantity)});const add=(item:Product)=>{setQuantity(item.id,Math.max(1,quantities[item.id]??0));setOpen(false);setSearch('');};return <section className="reservation-item-section"><div className="reservation-item-heading"><div><strong>Optional snacks & drinks</strong><small>Add products for the cashier to prepare with your reservation.</small></div><button type="button" className="secondary-button add-line" onClick={()=>setOpen(true)}><Plus/> Add item</button></div><div className="reservation-item-grid"><div className="reservation-item-header"><span>Product</span><span>Barcode / SKU</span><span>Price</span><span>Stock</span><span>Qty</span><span>Total</span><span/></div>{selected.length?selected.map(item=><div className="reservation-item-row" key={item.id}><div className="reservation-item-product">{item.imageUrl?<img src={item.imageUrl} alt=""/>:<span><Package/></span>}<div><strong>{item.name}</strong><small>{item.category}</small></div></div><span data-label="Barcode / SKU">{item.barcode||item.sku}</span><span data-label="Price">{peso(item.priceMinor)}</span><span data-label="Stock">{item.stockQuantity}</span><input aria-label={`${item.name} quantity`} type="number" min="1" max={item.stockQuantity} value={quantities[item.id]} onChange={event=>setQuantity(item.id,Number(event.target.value))}/><strong data-label="Total">{peso(item.priceMinor*(quantities[item.id]??0))}</strong><button type="button" className="remove-line" onClick={()=>setQuantity(item.id,0)} title="Remove item"><Trash2/></button></div>):<div className="reservation-items-empty">No products added. Select Add item to search the catalog.</div>}</div>{open&&<div className="item-picker-backdrop"><section className="item-picker-modal" role="dialog" aria-modal="true" aria-label="Search reservation products"><button type="button" className="modal-close" onClick={()=>setOpen(false)} aria-label="Close"><X/></button><div className="item-picker-title"><div><span>Reservation add-on</span><h3>Search products</h3></div><strong>{matches.length} item{matches.length===1?'':'s'}</strong></div><label className="item-picker-search">Search by product, category, SKU, or barcode<input type="search" value={search} onChange={event=>setSearch(event.target.value)} placeholder="Type a product name or scan a barcode" autoFocus/></label><div className="item-picker-results">{matches.map(item=>{const code=item.barcode||item.sku;return <article key={item.id}>{item.imageUrl?<img className="item-picker-image" src={item.imageUrl} alt={item.name}/>:<div className="item-picker-image product-placeholder"><Package/></div>}<div className="item-picker-details"><strong>{item.name}</strong><span>{item.category}</span><small>{item.description||'No product description provided.'}</small><div><b>{peso(item.priceMinor)}</b><span>{item.stockQuantity} available</span></div><code>{code}</code></div><span className="item-picker-qr" title={`QR code for ${item.name}`}><QRCode value={code} size={76}/></span><button type="button" className="primary-button" disabled={item.stockQuantity<1} onClick={()=>add(item)}>{(quantities[item.id]??0)>0?'Selected':'Add item'}</button></article>})}{!matches.length&&<div className="reservation-items-empty">No matching products found.</div>}</div></section></div>}</section>}
-type ReportResult={definition:ReportDefinition;summary:Array<{label:string;value:string}>;columns:string[];rows:string[][]};
-const COURT_IMAGES:Record<string,string>={PICKLEBALL:'https://images.unsplash.com/photo-1682340527446-d8f287cfccaa?auto=format&fit=crop&w=900&q=80',BADMINTON:'https://images.unsplash.com/photo-1775993167393-f2add1f8eec2?auto=format&fit=crop&w=900&q=80',TENNIS:'https://images.unsplash.com/photo-1567220720374-a67f33b2a6b9?auto=format&fit=crop&w=900&q=80',BASKETBALL:'https://images.unsplash.com/photo-1690061521878-158f2030789c?auto=format&fit=crop&w=900&q=80'};
+function ReservationItemsGrid({
+  products,
+  quantities,
+  onChange,
+}: {
+  products: Product[];
+  quantities: Record<string, number>;
+  onChange: (next: Record<string, number>) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const selected = products.filter((item) => (quantities[item.id] ?? 0) > 0);
+  const matches = products.filter((item) =>
+    `${item.name} ${item.category} ${item.sku} ${item.barcode ?? ""} ${item.description ?? ""}`
+      .toLowerCase()
+      .includes(search.trim().toLowerCase()),
+  );
+  const setQuantity = (id: string, quantity: number) =>
+    onChange({ ...quantities, [id]: Math.max(0, quantity) });
+  const add = (item: Product) => {
+    setQuantity(item.id, Math.max(1, quantities[item.id] ?? 0));
+    setOpen(false);
+    setSearch("");
+  };
+  return (
+    <section className="reservation-item-section">
+      <div className="reservation-item-heading">
+        <div>
+          <strong>Optional snacks & drinks</strong>
+          <small>
+            Add products for the cashier to prepare with your reservation.
+          </small>
+        </div>
+        <button
+          type="button"
+          className="secondary-button add-line"
+          onClick={() => setOpen(true)}
+        >
+          <Plus /> Add item
+        </button>
+      </div>
+      <div className="reservation-item-grid">
+        <div className="reservation-item-header">
+          <span>Product</span>
+          <span>Barcode / SKU</span>
+          <span>Price</span>
+          <span>Stock</span>
+          <span>Qty</span>
+          <span>Total</span>
+          <span />
+        </div>
+        {selected.length ? (
+          selected.map((item) => (
+            <div className="reservation-item-row" key={item.id}>
+              <div className="reservation-item-product">
+                {item.imageUrl ? (
+                  <img src={item.imageUrl} alt="" />
+                ) : (
+                  <span>
+                    <Package />
+                  </span>
+                )}
+                <div>
+                  <strong>{item.name}</strong>
+                  <small>{item.category}</small>
+                </div>
+              </div>
+              <span data-label="Barcode / SKU">{item.barcode || item.sku}</span>
+              <span data-label="Price">{peso(item.priceMinor)}</span>
+              <span data-label="Stock">{item.stockQuantity}</span>
+              <input
+                aria-label={`${item.name} quantity`}
+                type="number"
+                min="1"
+                max={item.stockQuantity}
+                value={quantities[item.id]}
+                onChange={(event) =>
+                  setQuantity(item.id, Number(event.target.value))
+                }
+              />
+              <strong data-label="Total">
+                {peso(item.priceMinor * (quantities[item.id] ?? 0))}
+              </strong>
+              <button
+                type="button"
+                className="remove-line"
+                onClick={() => setQuantity(item.id, 0)}
+                title="Remove item"
+              >
+                <Trash2 />
+              </button>
+            </div>
+          ))
+        ) : (
+          <div className="reservation-items-empty">
+            No products added. Select Add item to search the catalog.
+          </div>
+        )}
+      </div>
+      {open && (
+        <div className="item-picker-backdrop">
+          <section
+            className="item-picker-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Search reservation products"
+          >
+            <button
+              type="button"
+              className="modal-close"
+              onClick={() => setOpen(false)}
+              aria-label="Close"
+            >
+              <X />
+            </button>
+            <div className="item-picker-title">
+              <div>
+                <span>Reservation add-on</span>
+                <h3>Search products</h3>
+              </div>
+              <strong>
+                {matches.length} item{matches.length === 1 ? "" : "s"}
+              </strong>
+            </div>
+            <label className="item-picker-search">
+              Search by product, category, SKU, or barcode
+              <input
+                type="search"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Type a product name or scan a barcode"
+                autoFocus
+              />
+            </label>
+            <div className="item-picker-results">
+              {matches.map((item) => {
+                const code = item.barcode || item.sku;
+                return (
+                  <article key={item.id}>
+                    {item.imageUrl ? (
+                      <img
+                        className="item-picker-image"
+                        src={item.imageUrl}
+                        alt={item.name}
+                      />
+                    ) : (
+                      <div className="item-picker-image product-placeholder">
+                        <Package />
+                      </div>
+                    )}
+                    <div className="item-picker-details">
+                      <strong>{item.name}</strong>
+                      <span>{item.category}</span>
+                      <small>
+                        {item.description || "No product description provided."}
+                      </small>
+                      <div>
+                        <b>{peso(item.priceMinor)}</b>
+                        <span>{item.stockQuantity} available</span>
+                      </div>
+                      <code>{code}</code>
+                    </div>
+                    <span
+                      className="item-picker-qr"
+                      title={`QR code for ${item.name}`}
+                    >
+                      <QRCode value={code} size={76} />
+                    </span>
+                    <button
+                      type="button"
+                      className="primary-button"
+                      disabled={item.stockQuantity < 1}
+                      onClick={() => add(item)}
+                    >
+                      {(quantities[item.id] ?? 0) > 0 ? "Selected" : "Add item"}
+                    </button>
+                  </article>
+                );
+              })}
+              {!matches.length && (
+                <div className="reservation-items-empty">
+                  No matching products found.
+                </div>
+              )}
+            </div>
+          </section>
+        </div>
+      )}
+    </section>
+  );
+}
+type ReportResult = {
+  definition: ReportDefinition;
+  summary: Array<{ label: string; value: string }>;
+  columns: string[];
+  rows: string[][];
+};
+const COURT_IMAGES: Record<string, string> = {
+  PICKLEBALL:
+    "https://images.unsplash.com/photo-1682340527446-d8f287cfccaa?auto=format&fit=crop&w=900&q=80",
+  BADMINTON:
+    "https://images.unsplash.com/photo-1775993167393-f2add1f8eec2?auto=format&fit=crop&w=900&q=80",
+  TENNIS:
+    "https://images.unsplash.com/photo-1567220720374-a67f33b2a6b9?auto=format&fit=crop&w=900&q=80",
+  BASKETBALL:
+    "https://images.unsplash.com/photo-1690061521878-158f2030789c?auto=format&fit=crop&w=900&q=80",
+};
 
-function RallyCourtLogo({className}:{className:string}){return <svg className={className} viewBox="0 0 100 100" role="img" aria-label="Rally Court"><defs><linearGradient id="rc-gradient" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#04d8c3"/><stop offset=".52" stopColor="#0877e9"/><stop offset="1" stopColor="#1618ed"/></linearGradient></defs><rect width="100" height="100" rx="23" fill="url(#rc-gradient)"/><path d="M23 70h54l12 17H11zM38 70l-7 17m31-17 7 17M50 70v17" fill="none" stroke="white" strokeWidth="3" strokeLinejoin="round"/><text x="50" y="62" textAnchor="middle" fill="white" fontFamily="Arial,sans-serif" fontSize="43" fontWeight="900" fontStyle="italic">RC</text><path d="M24 35c22-17 40-20 56-17" fill="none" stroke="#9fffee" strokeWidth="3"/><circle cx="80" cy="18" r="8" fill="#efff00"/><path d="M75 14c4 1 7 4 9 8M75 22c3-3 6-5 10-5" fill="none" stroke="#1165db" strokeWidth="1.8"/></svg>}
+function RallyCourtLogo({ className }: { className: string }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 100 100"
+      role="img"
+      aria-label="Rally Court"
+    >
+      <defs>
+        <linearGradient id="rc-gradient" x1="0" y1="0" x2="1" y2="1">
+          <stop stopColor="#04d8c3" />
+          <stop offset=".52" stopColor="#0877e9" />
+          <stop offset="1" stopColor="#1618ed" />
+        </linearGradient>
+      </defs>
+      <rect width="100" height="100" rx="23" fill="url(#rc-gradient)" />
+      <path
+        d="M23 70h54l12 17H11zM38 70l-7 17m31-17 7 17M50 70v17"
+        fill="none"
+        stroke="white"
+        strokeWidth="3"
+        strokeLinejoin="round"
+      />
+      <text
+        x="50"
+        y="62"
+        textAnchor="middle"
+        fill="white"
+        fontFamily="Arial,sans-serif"
+        fontSize="43"
+        fontWeight="900"
+        fontStyle="italic"
+      >
+        RC
+      </text>
+      <path
+        d="M24 35c22-17 40-20 56-17"
+        fill="none"
+        stroke="#9fffee"
+        strokeWidth="3"
+      />
+      <circle cx="80" cy="18" r="8" fill="#efff00" />
+      <path
+        d="M75 14c4 1 7 4 9 8M75 22c3-3 6-5 10-5"
+        fill="none"
+        stroke="#1165db"
+        strokeWidth="1.8"
+      />
+    </svg>
+  );
+}
 
 const navigation = [
-  { label: 'Dashboard', path: '/dashboard', icon: LayoutDashboard, roles: SYSTEM_ROLES }, { label: 'Reservations', path: '/reservations', icon: CalendarDays, roles: ['Super Administrator','Administrator','Court Manager','Customer'] },
-  { label: 'Customers', path: '/customers', icon: Users, roles: ['Super Administrator','Administrator','Court Manager','Cashier'] }, { label: 'User Management', path: '/users', icon: ShieldCheck, roles: ['Super Administrator','Administrator'] },
-  { label: 'Sales', path: '/sales', icon: ShoppingCart, roles: ['Super Administrator','Administrator','Cashier','Customer'] }, { label: 'Inventory', path: '/inventory', icon: Package, roles: ['Super Administrator','Administrator','Inventory Staff'] },
-  { label: 'Point System', path: '/points', icon: BarChart3, roles: ['Super Administrator','Administrator'] }, { label: 'Reports', path: '/reports', icon: BarChart3, roles: ['Super Administrator','Administrator'] }, { label: 'Settings', path: '/settings', icon: Settings, roles: SYSTEM_ROLES }
+  {
+    label: "Dashboard",
+    path: "/dashboard",
+    icon: LayoutDashboard,
+    roles: SYSTEM_ROLES,
+  },
+  {
+    label: "Reservations",
+    path: "/reservations",
+    icon: CalendarDays,
+    roles: [
+      "Super Administrator",
+      "Administrator",
+      "Court Manager",
+      "Customer",
+    ],
+  },
+  {
+    label: "Customers",
+    path: "/customers",
+    icon: Users,
+    roles: ["Super Administrator", "Administrator", "Court Manager", "Cashier"],
+  },
+  {
+    label: "User Management",
+    path: "/users",
+    icon: ShieldCheck,
+    roles: ["Super Administrator", "Administrator"],
+  },
+  {
+    label: "Sales",
+    path: "/sales",
+    icon: ShoppingCart,
+    roles: ["Super Administrator", "Administrator", "Cashier", "Customer"],
+  },
+  {
+    label: "Inventory",
+    path: "/inventory",
+    icon: Package,
+    roles: ["Super Administrator", "Administrator", "Inventory Staff"],
+  },
+  {
+    label: "Point System",
+    path: "/points",
+    icon: Trophy,
+    roles: ["Super Administrator", "Administrator"],
+  },
+  {
+    label: "Reports",
+    path: "/reports",
+    icon: BarChart3,
+    roles: ["Super Administrator", "Administrator"],
+  },
+  { label: "Settings", path: "/settings", icon: Settings, roles: SYSTEM_ROLES },
 ] as const;
 const pageMeta: Record<string, { title: string; subtitle: string }> = {
-  '/dashboard': { title: 'Dashboard', subtitle: 'Your Rally Court overview' }, '/reservations': { title: 'Reservations', subtitle: 'Manage court bookings and schedules' },
-  '/customers': { title: 'Customers', subtitle: 'Customer profiles, activity, and offers' }, '/users': { title: 'User Management', subtitle: 'Manage accounts, roles, and access' },
-  '/sales': { title: 'Sales', subtitle: 'Record product sales and transactions' }, '/inventory': { title: 'Inventory', subtitle: 'Manage products and stock levels' },
-  '/points': { title: 'Customer Point System', subtitle: 'Loyalty ranking and customer rewards' }, '/reports': { title: 'Reports & Analytics', subtitle: 'Business insights and performance metrics' }, '/settings': { title: 'Settings', subtitle: 'Configure courts and application appearance' }
+  "/dashboard": { title: "Dashboard", subtitle: "Your Rally Court overview" },
+  "/reservations": {
+    title: "Reservations",
+    subtitle: "Manage court bookings and schedules",
+  },
+  "/customers": {
+    title: "Customers",
+    subtitle: "Customer profiles, activity, and offers",
+  },
+  "/users": {
+    title: "User Management",
+    subtitle: "Manage accounts, roles, and access",
+  },
+  "/sales": {
+    title: "Sales",
+    subtitle: "Record product sales and transactions",
+  },
+  "/inventory": {
+    title: "Inventory",
+    subtitle: "Manage products and stock levels",
+  },
+  "/points": {
+    title: "Customer Point System",
+    subtitle: "Loyalty ranking and customer rewards",
+  },
+  "/reports": {
+    title: "Reports & Analytics",
+    subtitle: "Business insights and performance metrics",
+  },
+  "/settings": {
+    title: "Settings",
+    subtitle: "Configure courts and application appearance",
+  },
 };
 export function App() {
-  const [auth, setAuth] = useState<'checking' | 'authenticated' | 'guest'>('checking');
-  useEffect(() => { fetch('/api/v1/auth/me', { credentials: 'include' }).then(response => setAuth(response.ok ? 'authenticated' : 'guest')).catch(() => setAuth('guest')); }, []);
-  if (auth === 'checking') return <main className="auth-page"><section className="auth-card"><RallyCourtLogo className="auth-brand-icon"/><p>Checking your secure session...</p></section></main>;
-  return <Routes><Route path="/login" element={auth === 'authenticated' ? <Navigate to="/dashboard" replace /> : <LoginPage onLogin={() => setAuth('authenticated')} />} /><Route path="/forgot-password" element={<ForgotPasswordPage />} /><Route path="/reset-password" element={<ResetPasswordPage />} /><Route path="/register" element={<RegisterPage />} /><Route path="/*" element={auth === 'authenticated' ? <AuthenticatedApp onLogout={() => setAuth('guest')} /> : <Navigate to="/login" replace />} /></Routes>;
+  const [auth, setAuth] = useState<"checking" | "authenticated" | "guest">(
+    "checking",
+  );
+  useEffect(() => {
+    fetch("/api/v1/auth/me", { credentials: "include" })
+      .then((response) => setAuth(response.ok ? "authenticated" : "guest"))
+      .catch(() => setAuth("guest"));
+  }, []);
+  if (auth === "checking")
+    return (
+      <main className="auth-page">
+        <section className="auth-card">
+          <RallyCourtLogo className="auth-brand-icon" />
+          <p>Checking your secure session...</p>
+        </section>
+      </main>
+    );
+  return (
+    <Routes>
+      <Route
+        path="/login"
+        element={
+          auth === "authenticated" ? (
+            <Navigate to="/dashboard" replace />
+          ) : (
+            <LoginPage onLogin={() => setAuth("authenticated")} />
+          )
+        }
+      />
+      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+      <Route path="/reset-password" element={<ResetPasswordPage />} />
+      <Route path="/register" element={<RegisterPage />} />
+      <Route
+        path="/*"
+        element={
+          auth === "authenticated" ? (
+            <AuthenticatedApp onLogout={() => setAuth("guest")} />
+          ) : (
+            <Navigate to="/login" replace />
+          )
+        }
+      />
+    </Routes>
+  );
 }
 
 function LoginPage({ onLogin }: { onLogin: () => void }) {
-  const navigate = useNavigate(); const [error, setError] = useState(''); const [busy, setBusy] = useState(false);
-  const submit = async (event: FormEvent<HTMLFormElement>) => { event.preventDefault(); setBusy(true); setError(''); const form = new FormData(event.currentTarget); const response = await fetch('/api/v1/auth/login', { method: 'POST', credentials: 'include', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: form.get('email'), password: form.get('password'), rememberMe: form.get('rememberMe') === 'on' }) }); setBusy(false); if (!response.ok) { setError('Invalid email or password.'); return; } onLogin(); navigate('/dashboard', { replace: true }); };
-  return <main className="auth-page"><section className="auth-card"><RallyCourtLogo className="auth-brand-icon"/><h1>Welcome to Rally Court</h1><p>Sign in to continue</p><form onSubmit={submit}><label>Email<input name="email" type="email" defaultValue="admin@rallycourt.local" autoComplete="email" required /></label><label>Password<input name="password" type="password" defaultValue="RallyCourt!123" autoComplete="current-password" required /></label><label className="remember-row"><input name="rememberMe" type="checkbox" /> <span>Remember me securely for 30 days</span></label>{error && <div className="form-error" role="alert">{error}</div>}<button className="primary-button full" type="submit" disabled={busy}>{busy ? 'Signing in...' : 'Sign in'}</button></form><div className="auth-links"><button type="button" onClick={() => navigate('/forgot-password')}>Forgot password?</button><button type="button" onClick={() => navigate('/register')}>Create account</button></div></section></main>;
+  const navigate = useNavigate();
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    const form = new FormData(event.currentTarget);
+    const response = await fetch("/api/v1/auth/login", {
+      method: "POST",
+      credentials: "include",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        email: form.get("email"),
+        password: form.get("password"),
+        rememberMe: form.get("rememberMe") === "on",
+      }),
+    });
+    setBusy(false);
+    if (!response.ok) {
+      setError("Invalid email or password.");
+      return;
+    }
+    onLogin();
+    navigate("/dashboard", { replace: true });
+  };
+  return (
+    <main className="auth-page">
+      <section className="auth-card">
+        <RallyCourtLogo className="auth-brand-icon" />
+        <h1>Welcome to Rally Court</h1>
+        <p>Sign in to continue</p>
+        <form onSubmit={submit}>
+          <label>
+            Email
+            <input
+              name="email"
+              type="email"
+              defaultValue="admin@rallycourt.local"
+              autoComplete="email"
+              required
+            />
+          </label>
+          <label>
+            Password
+            <input
+              name="password"
+              type="password"
+              defaultValue="RallyCourt!123"
+              autoComplete="current-password"
+              required
+            />
+          </label>
+          <label className="remember-row">
+            <input name="rememberMe" type="checkbox" />{" "}
+            <span>Remember me securely for 30 days</span>
+          </label>
+          {error && (
+            <div className="form-error" role="alert">
+              {error}
+            </div>
+          )}
+          <button className="primary-button full" type="submit" disabled={busy}>
+            {busy ? "Signing in..." : "Sign in"}
+          </button>
+        </form>
+        <div className="auth-links">
+          <button type="button" onClick={() => navigate("/forgot-password")}>
+            Forgot password?
+          </button>
+          <button type="button" onClick={() => navigate("/register")}>
+            Create account
+          </button>
+        </div>
+      </section>
+    </main>
+  );
 }
 
-function RegisterPage(){const navigate=useNavigate();const inviteToken=new URLSearchParams(useLocation().search).get('invite')??'';const [message,setMessage]=useState('');const [email,setEmail]=useState('');const [name,setName]=useState('');const [role,setRole]=useState('');const [verification,setVerification]=useState(false);const [developmentCode,setDevelopmentCode]=useState('');useEffect(()=>{if(!inviteToken)return;fetch(`/api/v1/auth/invitations/${encodeURIComponent(inviteToken)}`).then(async response=>{const body=await response.json();if(!response.ok)throw new Error(body.error?.message);setName(body.data.name);setEmail(body.data.email);setRole(body.data.role);setMessage(`Invitation accepted for the ${body.data.role} role. Create your password to continue.`);}).catch(reason=>setMessage(reason instanceof Error?reason.message:'Unable to load invitation.'));},[inviteToken]);const submit=async(event:FormEvent<HTMLFormElement>)=>{event.preventDefault();const form=new FormData(event.currentTarget);const password=String(form.get('password')??'');const confirmPassword=String(form.get('confirmPassword')??'');if(password!==confirmPassword){setMessage('Passwords do not match.');return;}const registrationEmail=String(form.get('email')??'');const response=await fetch('/api/v1/auth/register',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({displayName:form.get('displayName'),email:registrationEmail,password,confirmPassword,inviteToken})});const data=await response.json();if(!response.ok){setMessage(data.error?.message??'Registration failed.');return;}setEmail(registrationEmail);setDevelopmentCode(data.developmentVerificationCode??'');setVerification(true);setMessage(data.emailSent?'We sent a six-digit verification code to your email.':'Email delivery is not configured. Use the local development code shown below.');};const verify=async(event:FormEvent<HTMLFormElement>)=>{event.preventDefault();const form=new FormData(event.currentTarget);const response=await fetch('/api/v1/auth/verify-email',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email,code:form.get('code')})});const data=await response.json();setMessage(response.ok?`${data.message}${role?` Your ${role} access is ready.`:''}`:data.error?.message??'Verification failed.');if(response.ok)window.setTimeout(()=>navigate('/login'),1200);};return <AuthForm title={verification?'Verify your email':inviteToken?'Accept your invitation':'Create your account'} message={message}>{verification?<form onSubmit={verify}><label>Verification code<input name="code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} placeholder="000000" required /></label>{developmentCode&&<div className="development-code">Local development code: <strong>{developmentCode}</strong></div>}<button className="primary-button full">Verify account</button></form>:<form onSubmit={submit}><label>Full name<input name="displayName" autoComplete="name" value={name} onChange={event=>setName(event.target.value)} required /></label><label>Email<input name="email" type="email" autoComplete="email" value={email} onChange={event=>setEmail(event.target.value)} readOnly={Boolean(inviteToken)} required /></label>{role&&<div className="invited-role">Assigned role: <strong>{role}</strong></div>}<label>Password<input name="password" type="password" minLength={10} autoComplete="new-password" required /></label><label>Confirm password<input name="confirmPassword" type="password" minLength={10} autoComplete="new-password" required /></label><small className="password-hint">Use at least 10 characters with uppercase, lowercase, and a number.</small><button className="primary-button full">{inviteToken?'Create account & verify':'Create account'}</button></form>}<button className="link-button" onClick={()=>navigate('/login')}>Back to sign in</button></AuthForm>}
-function ForgotPasswordPage(){const navigate=useNavigate();const [message,setMessage]=useState('');const [token,setToken]=useState('');const submit=async(event:FormEvent<HTMLFormElement>)=>{event.preventDefault();const form=new FormData(event.currentTarget);const response=await fetch('/api/v1/auth/forgot-password',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:form.get('email')})});const data=await response.json();setMessage(data.message);setToken(data.developmentResetToken??'');};return <AuthForm title="Reset your password" message={message}><form onSubmit={submit}><label>Email<input name="email" type="email" required /></label><button className="primary-button full">Send reset instructions</button></form>{token&&<button className="link-button" onClick={()=>navigate(`/reset-password?token=${encodeURIComponent(token)}`)}>Open development reset link</button>}<button className="link-button" onClick={()=>navigate('/login')}>Back to sign in</button></AuthForm>;}
-function ResetPasswordPage(){const navigate=useNavigate();const [message,setMessage]=useState('');const token=new URLSearchParams(useLocation().search).get('token')??'';const submit=async(event:FormEvent<HTMLFormElement>)=>{event.preventDefault();const form=new FormData(event.currentTarget);const response=await fetch('/api/v1/auth/reset-password',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({token,password:form.get('password')})});const data=await response.json();setMessage(response.ok?data.message:data.error?.message);};return <AuthForm title="Choose a new password" message={message}><form onSubmit={submit}><label>New password<input name="password" type="password" minLength={10} required /></label><button className="primary-button full">Update password</button></form><button className="link-button" onClick={()=>navigate('/login')}>Back to sign in</button></AuthForm>;}
-function AuthForm({title,message,children}:{title:string;message:string;children:ReactNode}){return <main className="auth-page"><section className="auth-card"><RallyCourtLogo className="auth-brand-icon"/><h1>{title}</h1>{message&&<div className="form-message">{message}</div>}{children}</section></main>;}
+function RegisterPage() {
+  const navigate = useNavigate();
+  const inviteToken =
+    new URLSearchParams(useLocation().search).get("invite") ?? "";
+  const [message, setMessage] = useState("");
+  const [email, setEmail] = useState("");
+  const [name, setName] = useState("");
+  const [role, setRole] = useState("");
+  const [verification, setVerification] = useState(false);
+  const [developmentCode, setDevelopmentCode] = useState("");
+  useEffect(() => {
+    if (!inviteToken) return;
+    fetch(`/api/v1/auth/invitations/${encodeURIComponent(inviteToken)}`)
+      .then(async (response) => {
+        const body = await response.json();
+        if (!response.ok) throw new Error(body.error?.message);
+        setName(body.data.name);
+        setEmail(body.data.email);
+        setRole(body.data.role);
+        setMessage(
+          `Invitation accepted for the ${body.data.role} role. Create your password to continue.`,
+        );
+      })
+      .catch((reason) =>
+        setMessage(
+          reason instanceof Error
+            ? reason.message
+            : "Unable to load invitation.",
+        ),
+      );
+  }, [inviteToken]);
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const password = String(form.get("password") ?? "");
+    const confirmPassword = String(form.get("confirmPassword") ?? "");
+    if (password !== confirmPassword) {
+      setMessage("Passwords do not match.");
+      return;
+    }
+    const registrationEmail = String(form.get("email") ?? "");
+    const response = await fetch("/api/v1/auth/register", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        displayName: form.get("displayName"),
+        email: registrationEmail,
+        password,
+        confirmPassword,
+        inviteToken,
+      }),
+    });
+    const data = await response.json();
+    if (!response.ok) {
+      setMessage(data.error?.message ?? "Registration failed.");
+      return;
+    }
+    setEmail(registrationEmail);
+    setDevelopmentCode(data.developmentVerificationCode ?? "");
+    setVerification(true);
+    setMessage(
+      data.emailSent
+        ? "We sent a six-digit verification code to your email."
+        : "Email delivery is not configured. Use the local development code shown below.",
+    );
+  };
+  const verify = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const response = await fetch("/api/v1/auth/verify-email", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email, code: form.get("code") }),
+    });
+    const data = await response.json();
+    setMessage(
+      response.ok
+        ? `${data.message}${role ? ` Your ${role} access is ready.` : ""}`
+        : (data.error?.message ?? "Verification failed."),
+    );
+    if (response.ok) window.setTimeout(() => navigate("/login"), 1200);
+  };
+  return (
+    <AuthForm
+      title={
+        verification
+          ? "Verify your email"
+          : inviteToken
+            ? "Accept your invitation"
+            : "Create your account"
+      }
+      message={message}
+    >
+      {verification ? (
+        <form onSubmit={verify}>
+          <label>
+            Verification code
+            <input
+              name="code"
+              inputMode="numeric"
+              pattern="[0-9]{6}"
+              maxLength={6}
+              placeholder="000000"
+              required
+            />
+          </label>
+          {developmentCode && (
+            <div className="development-code">
+              Local development code: <strong>{developmentCode}</strong>
+            </div>
+          )}
+          <button className="primary-button full">Verify account</button>
+        </form>
+      ) : (
+        <form onSubmit={submit}>
+          <label>
+            Full name
+            <input
+              name="displayName"
+              autoComplete="name"
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              required
+            />
+          </label>
+          <label>
+            Email
+            <input
+              name="email"
+              type="email"
+              autoComplete="email"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              readOnly={Boolean(inviteToken)}
+              required
+            />
+          </label>
+          {role && (
+            <div className="invited-role">
+              Assigned role: <strong>{role}</strong>
+            </div>
+          )}
+          <label>
+            Password
+            <input
+              name="password"
+              type="password"
+              minLength={10}
+              autoComplete="new-password"
+              required
+            />
+          </label>
+          <label>
+            Confirm password
+            <input
+              name="confirmPassword"
+              type="password"
+              minLength={10}
+              autoComplete="new-password"
+              required
+            />
+          </label>
+          <small className="password-hint">
+            Use at least 10 characters with uppercase, lowercase, and a number.
+          </small>
+          <button className="primary-button full">
+            {inviteToken ? "Create account & verify" : "Create account"}
+          </button>
+        </form>
+      )}
+      <button className="link-button" onClick={() => navigate("/login")}>
+        Back to sign in
+      </button>
+    </AuthForm>
+  );
+}
+function ForgotPasswordPage() {
+  const navigate = useNavigate();
+  const [message, setMessage] = useState("");
+  const [token, setToken] = useState("");
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const response = await fetch("/api/v1/auth/forgot-password", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email: form.get("email") }),
+    });
+    const data = await response.json();
+    setMessage(data.message);
+    setToken(data.developmentResetToken ?? "");
+  };
+  return (
+    <AuthForm title="Reset your password" message={message}>
+      <form onSubmit={submit}>
+        <label>
+          Email
+          <input name="email" type="email" required />
+        </label>
+        <button className="primary-button full">Send reset instructions</button>
+      </form>
+      {token && (
+        <button
+          className="link-button"
+          onClick={() =>
+            navigate(`/reset-password?token=${encodeURIComponent(token)}`)
+          }
+        >
+          Open development reset link
+        </button>
+      )}
+      <button className="link-button" onClick={() => navigate("/login")}>
+        Back to sign in
+      </button>
+    </AuthForm>
+  );
+}
+function ResetPasswordPage() {
+  const navigate = useNavigate();
+  const [message, setMessage] = useState("");
+  const token = new URLSearchParams(useLocation().search).get("token") ?? "";
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const response = await fetch("/api/v1/auth/reset-password", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ token, password: form.get("password") }),
+    });
+    const data = await response.json();
+    setMessage(response.ok ? data.message : data.error?.message);
+  };
+  return (
+    <AuthForm title="Choose a new password" message={message}>
+      <form onSubmit={submit}>
+        <label>
+          New password
+          <input name="password" type="password" minLength={10} required />
+        </label>
+        <button className="primary-button full">Update password</button>
+      </form>
+      <button className="link-button" onClick={() => navigate("/login")}>
+        Back to sign in
+      </button>
+    </AuthForm>
+  );
+}
+function AuthForm({
+  title,
+  message,
+  children,
+}: {
+  title: string;
+  message: string;
+  children: ReactNode;
+}) {
+  return (
+    <main className="auth-page">
+      <section className="auth-card">
+        <RallyCourtLogo className="auth-brand-icon" />
+        <h1>{title}</h1>
+        {message && <div className="form-message">{message}</div>}
+        {children}
+      </section>
+    </main>
+  );
+}
 
 function AuthenticatedApp({ onLogout }: { onLogout: () => void }) {
-  const [menuOpen, setMenuOpen] = useState(false); const [collapsed, setCollapsed] = useState(() => localStorage.getItem('rallycourt_sidebar_collapsed') === 'true'); const [light, setLight] = useState(false); const [profile, setProfile] = useState<ProfileData | null>(null); const [currentProfile,setCurrentProfile]=useState<ProfileData|null>(null); const [notificationsOpen, setNotificationsOpen] = useState(false); const [notifications, setNotifications] = useState<Array<{id:string;title:string;message:string;time:string;path:string;read:boolean}>>([]); const navigate = useNavigate(); const location = useLocation();
-  const meta = pageMeta[location.pathname] ?? pageMeta['/dashboard']!;
-  const [demoPayment,setDemoPayment]=useState<DemoPaymentData|null>(null);
-  useEffect(()=>{const open=(event:Event)=>setDemoPayment((event as CustomEvent<DemoPaymentData>).detail);window.addEventListener('rallycourt:demo-payment',open);return()=>window.removeEventListener('rallycourt:demo-payment',open);},[]);
-  useEffect(()=>{const query=new URLSearchParams(location.search);const saleId=query.get('sale');if(location.pathname==='/sales'&&query.get('payment')==='success'&&saleId){apiRequest(`/sales/${encodeURIComponent(saleId)}/verify-payment`,{method:'POST'}).then(body=>{window.alert(body.payment?.status==='SUCCEEDED'?'Payment verified successfully.':'Payment is still processing. Refresh Sales shortly to check its status.');navigate('/sales',{replace:true});}).catch(reason=>window.alert(reason instanceof Error?reason.message:'Unable to verify payment.'));}},[location.pathname,location.search,navigate]);
-  const logout = useCallback(async () => { await fetch('/api/v1/auth/logout', { method: 'POST', credentials: 'include' }).catch(() => undefined); onLogout(); navigate('/login', { replace: true }); }, [navigate, onLogout]);
-  useEffect(() => { document.documentElement.dataset.theme = light ? 'light' : 'dark'; }, [light]);
-  useEffect(()=>{apiRequest('/auth/me').then(body=>{const user=body.user;setCurrentProfile({id:user.id,name:user.displayName,email:user.email,role:user.roles[0]??'Customer',roles:user.roles,status:'Active',phone:user.profile?.phone??'',address:user.profile?.address??'',bio:user.profile?.bio??'',birthDate:user.profile?.birthDate??'',avatarUrl:user.profile?.avatarUrl??''});}).catch(()=>undefined);},[]);
-  useEffect(()=>{const load=()=>apiRequest('/notifications').then(body=>setNotifications(body.data.map((item:any)=>({id:item.id,title:item.title,message:item.message,path:item.path,time:formatLongDate(item.createdAt),read:false})))).catch(()=>undefined);void load();const timer=window.setInterval(load,30000);return()=>window.clearInterval(timer);},[]);
-  const toggleSidebar=()=>setCollapsed(value=>{localStorage.setItem('rallycourt_sidebar_collapsed',String(!value));return !value;});
-  const unread = notifications.filter(item => !item.read).length;
-  const adminProfile: ProfileData = currentProfile??{ id: 'loading', name: 'Loading profile...', email: '', role: 'Customer', roles: ['Customer'], status: 'Active', classification: 'CUSTOMER' };
-  const activeRoles = (currentProfile?.roles ?? ['Customer']) as Role[];
-  useEffect(()=>{
-    if(!currentProfile)return;
-    navigation.forEach(item=>{const link=document.querySelector<HTMLAnchorElement>(`.sidebar a[href="${item.path}"]`);if(link)link.hidden=!item.roles.some(role=>activeRoles.includes(role as Role));});
-    const allowed=navigation.find(item=>item.path===location.pathname)?.roles.some(role=>activeRoles.includes(role as Role))??false;
-    if(!allowed)navigate('/dashboard',{replace:true});
-  },[currentProfile,location.pathname,navigate]);
-  return <SessionTimeout onTimeout={logout}><div className={collapsed?'app-shell sidebar-collapsed':'app-shell'}><aside className={menuOpen ? 'sidebar open' : 'sidebar'} aria-label="Primary navigation"><button className="collapse-toggle" onClick={toggleSidebar} title={collapsed?'Expand navigation':'Collapse navigation'}>{collapsed?<ChevronRight/>:<ChevronLeft/>}</button><div className="brand"><RallyCourtLogo className="brand-mark"/><div className="sidebar-label"><strong>Rally Court</strong><small>Reservation System</small></div><button className="icon mobile-only" onClick={() => setMenuOpen(false)} aria-label="Close menu"><X /></button></div><nav>{navigation.map(({ label, path, icon: Icon }) => <NavLink to={path} title={collapsed?label:undefined} onClick={() => setMenuOpen(false)} className={({ isActive }) => isActive ? 'nav-item active' : 'nav-item'} key={path}><Icon /><span className="sidebar-label">{label}</span></NavLink>)}</nav><div className="account"><button className="avatar avatar-button" onClick={() => setProfile(adminProfile)} title="Open user profile">{adminProfile.avatarUrl?<img src={adminProfile.avatarUrl} alt=""/>:initials(adminProfile.name)}</button><div className="sidebar-label account-identity"><button className="account-name" onClick={() => setProfile(adminProfile)}>{adminProfile.name}</button><RoleBadges roles={adminProfile.roles} fallback={adminProfile.role} compact/><small>{adminProfile.email}</small><small>Web v0.1.0 | API v0.1.0</small></div></div></aside>{menuOpen && <button className="scrim" onClick={() => setMenuOpen(false)} aria-label="Close navigation" />}<main><header><button className="icon mobile-only" onClick={() => setMenuOpen(true)} aria-label="Open menu"><Menu /></button><div><h1>{meta.title}</h1><p>{location.pathname==='/dashboard'&&currentProfile?`Welcome back, ${currentProfile.name}!`:meta.subtitle}</p></div><div className="header-actions"><div className="notification-control"><button className="header-icon-button" onClick={() => setNotificationsOpen(value => !value)} title="Notifications" aria-label={`Notifications, ${unread} unread`}><Bell />{unread > 0 && <span className="notification-badge">{unread > 9 ? '9+' : unread}</span>}</button>{notificationsOpen && <section className="notification-menu"><div className="notification-heading"><strong>Notifications</strong>{unread > 0 && <button onClick={() => setNotifications(items => items.map(item => ({ ...item, read: true })))}>Mark all read</button>}</div>{notifications.map(item => <button key={item.id} className={item.read ? 'notification-item' : 'notification-item unread'} onClick={() => {setNotifications(items => items.map(current => current.id === item.id ? { ...current, read: true } : current));setNotificationsOpen(false);navigate(item.path);}}><strong>{item.title}</strong><span>{item.message}</span><small>{item.time}</small></button>)}</section>}</div><button className="header-icon-button" onClick={() => setLight(value => !value)} title={light ? 'Use dark mode' : 'Use light mode'} aria-label={light ? 'Use dark mode' : 'Use light mode'}>{light ? <Moon /> : <Sun />}</button><button className="header-logout-button" onClick={logout} title="Logout" aria-label="Logout"><LogOut/><span>Logout</span></button></div></header><Routes><Route path="/dashboard" element={<DashboardPage />} /><Route path="/reservations" element={<ReservationsPage />} /><Route path="/customers" element={<CustomersPage onOpenProfile={setProfile} />} /><Route path="/users" element={<UserManagementPage onOpenProfile={setProfile} />} /><Route path="/sales" element={<SalesPage />} /><Route path="/inventory" element={<InventoryPage />} />
-<Route path="/points" element={<PointsPage />} /><Route path="/reports" element={<ReportsPage />} /><Route path="/settings" element={<SettingsPage />} /><Route path="*" element={<Navigate to="/dashboard" replace />} /></Routes></main></div>{profile && <ProfileModal profile={profile} onClose={() => setProfile(null)} onUpdated={updated=>{setCurrentProfile(current=>current?.id===updated.id?{...current,...updated}:current);setProfile(updated);}}/>}{demoPayment&&<DemoPaymentModal payment={demoPayment} onClose={()=>setDemoPayment(null)}/>}</SessionTimeout>;
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(
+    () => localStorage.getItem("rallycourt_sidebar_collapsed") === "true",
+  );
+  const [light, setLight] = useState(false);
+  const [profile, setProfile] = useState<ProfileData | null>(null);
+  const [currentProfile, setCurrentProfile] = useState<ProfileData | null>(
+    null,
+  );
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [notifications, setNotifications] = useState<
+    Array<{
+      id: string;
+      title: string;
+      message: string;
+      time: string;
+      path: string;
+      read: boolean;
+    }>
+  >([]);
+  const navigate = useNavigate();
+  const location = useLocation();
+  const meta = pageMeta[location.pathname] ?? pageMeta["/dashboard"]!;
+  const [demoPayment, setDemoPayment] = useState<DemoPaymentData | null>(null);
+  useEffect(() => {
+    const open = (event: Event) =>
+      setDemoPayment((event as CustomEvent<DemoPaymentData>).detail);
+    window.addEventListener("rallycourt:demo-payment", open);
+    return () => window.removeEventListener("rallycourt:demo-payment", open);
+  }, []);
+  useEffect(() => {
+    const query = new URLSearchParams(location.search);
+    const saleId = query.get("sale");
+    if (
+      location.pathname === "/sales" &&
+      query.get("payment") === "success" &&
+      saleId
+    ) {
+      apiRequest(`/sales/${encodeURIComponent(saleId)}/verify-payment`, {
+        method: "POST",
+      })
+        .then((body) => {
+          window.alert(
+            body.payment?.status === "SUCCEEDED"
+              ? "Payment verified successfully."
+              : "Payment is still processing. Refresh Sales shortly to check its status.",
+          );
+          navigate("/sales", { replace: true });
+        })
+        .catch((reason) =>
+          window.alert(
+            reason instanceof Error
+              ? reason.message
+              : "Unable to verify payment.",
+          ),
+        );
+    }
+  }, [location.pathname, location.search, navigate]);
+  const logout = useCallback(async () => {
+    await fetch("/api/v1/auth/logout", {
+      method: "POST",
+      credentials: "include",
+    }).catch(() => undefined);
+    onLogout();
+    navigate("/login", { replace: true });
+  }, [navigate, onLogout]);
+  useEffect(() => {
+    document.documentElement.dataset.theme = light ? "light" : "dark";
+  }, [light]);
+  useEffect(() => {
+    apiRequest("/auth/me")
+      .then((body) => {
+        const user = body.user;
+        setCurrentProfile({
+          id: user.id,
+          name: user.displayName,
+          email: user.email,
+          role: user.roles[0] ?? "Customer",
+          roles: user.roles,
+          status: "Active",
+          phone: user.profile?.phone ?? "",
+          address: user.profile?.address ?? "",
+          bio: user.profile?.bio ?? "",
+          birthDate: user.profile?.birthDate ?? "",
+          avatarUrl: user.profile?.avatarUrl ?? "",
+        });
+      })
+      .catch(() => undefined);
+  }, []);
+  useEffect(() => {
+    const load = () =>
+      apiRequest("/notifications")
+        .then((body) =>
+          setNotifications(
+            body.data.map((item: any) => ({
+              id: item.id,
+              title: item.title,
+              message: item.message,
+              path: item.path,
+              time: formatLongDate(item.createdAt),
+              read: false,
+            })),
+          ),
+        )
+        .catch(() => undefined);
+    void load();
+    const timer = window.setInterval(load, 30000);
+    return () => window.clearInterval(timer);
+  }, []);
+  const toggleSidebar = () =>
+    setCollapsed((value) => {
+      localStorage.setItem("rallycourt_sidebar_collapsed", String(!value));
+      return !value;
+    });
+  const unread = notifications.filter((item) => !item.read).length;
+  const adminProfile: ProfileData = currentProfile ?? {
+    id: "loading",
+    name: "Loading profile...",
+    email: "",
+    role: "Customer",
+    roles: ["Customer"],
+    status: "Active",
+    classification: "CUSTOMER",
+  };
+  const activeRoles = (currentProfile?.roles ?? ["Customer"]) as Role[];
+  useEffect(() => {
+    if (!currentProfile) return;
+    navigation.forEach((item) => {
+      const link = document.querySelector<HTMLAnchorElement>(
+        `.sidebar a[href="${item.path}"]`,
+      );
+      if (link)
+        link.hidden = !item.roles.some((role) =>
+          activeRoles.includes(role as Role),
+        );
+    });
+    const allowed =
+      navigation
+        .find((item) => item.path === location.pathname)
+        ?.roles.some((role) => activeRoles.includes(role as Role)) ?? false;
+    if (!allowed) navigate("/dashboard", { replace: true });
+  }, [currentProfile, location.pathname, navigate]);
+  return (
+    <SessionTimeout onTimeout={logout}>
+      <div className={collapsed ? "app-shell sidebar-collapsed" : "app-shell"}>
+        <aside
+          className={menuOpen ? "sidebar open" : "sidebar"}
+          aria-label="Primary navigation"
+        >
+          <button
+            className="collapse-toggle"
+            onClick={toggleSidebar}
+            title={collapsed ? "Expand navigation" : "Collapse navigation"}
+          >
+            {collapsed ? <ChevronRight /> : <ChevronLeft />}
+          </button>
+          <div className="brand">
+            <RallyCourtLogo className="brand-mark" />
+            <div className="sidebar-label">
+              <strong>Rally Court</strong>
+              <small>Reservation System</small>
+            </div>
+            <button
+              className="icon mobile-only"
+              onClick={() => setMenuOpen(false)}
+              aria-label="Close menu"
+            >
+              <X />
+            </button>
+          </div>
+          <nav>
+            {navigation.map(({ label, path, icon: Icon }) => (
+              <NavLink
+                to={path}
+                title={collapsed ? label : undefined}
+                onClick={() => setMenuOpen(false)}
+                className={({ isActive }) =>
+                  isActive ? "nav-item active" : "nav-item"
+                }
+                key={path}
+              >
+                <Icon />
+                <span className="sidebar-label">{label}</span>
+              </NavLink>
+            ))}
+          </nav>
+          <div className="account">
+            <button
+              className="avatar avatar-button"
+              onClick={() => setProfile(adminProfile)}
+              title="Open user profile"
+            >
+              {adminProfile.avatarUrl ? (
+                <img src={adminProfile.avatarUrl} alt="" />
+              ) : (
+                initials(adminProfile.name)
+              )}
+            </button>
+            <div className="sidebar-label account-identity">
+              <button
+                className="account-name"
+                onClick={() => setProfile(adminProfile)}
+              >
+                {adminProfile.name}
+              </button>
+              <RoleBadges
+                roles={adminProfile.roles}
+                fallback={adminProfile.role}
+                compact
+              />
+              <small>{adminProfile.email}</small>
+              <small>Web v0.1.0 | API v0.1.0</small>
+            </div>
+          </div>
+        </aside>
+        {menuOpen && (
+          <button
+            className="scrim"
+            onClick={() => setMenuOpen(false)}
+            aria-label="Close navigation"
+          />
+        )}
+        <main>
+          <header>
+            <button
+              className="icon mobile-only"
+              onClick={() => setMenuOpen(true)}
+              aria-label="Open menu"
+            >
+              <Menu />
+            </button>
+            <div>
+              <h1>{meta.title}</h1>
+              <p>
+                {location.pathname === "/dashboard" && currentProfile
+                  ? `Welcome back, ${currentProfile.name}!`
+                  : meta.subtitle}
+              </p>
+            </div>
+            <div className="header-actions">
+              <div className="notification-control">
+                <button
+                  className="header-icon-button"
+                  onClick={() => setNotificationsOpen((value) => !value)}
+                  title="Notifications"
+                  aria-label={`Notifications, ${unread} unread`}
+                >
+                  <Bell />
+                  {unread > 0 && (
+                    <span className="notification-badge">
+                      {unread > 9 ? "9+" : unread}
+                    </span>
+                  )}
+                </button>
+                {notificationsOpen && (
+                  <section className="notification-menu">
+                    <div className="notification-heading">
+                      <strong>Notifications</strong>
+                      {unread > 0 && (
+                        <button
+                          onClick={() =>
+                            setNotifications((items) =>
+                              items.map((item) => ({ ...item, read: true })),
+                            )
+                          }
+                        >
+                          Mark all read
+                        </button>
+                      )}
+                    </div>
+                    {notifications.map((item) => (
+                      <button
+                        key={item.id}
+                        className={
+                          item.read
+                            ? "notification-item"
+                            : "notification-item unread"
+                        }
+                        onClick={() => {
+                          setNotifications((items) =>
+                            items.map((current) =>
+                              current.id === item.id
+                                ? { ...current, read: true }
+                                : current,
+                            ),
+                          );
+                          setNotificationsOpen(false);
+                          navigate(item.path);
+                        }}
+                      >
+                        <strong>{item.title}</strong>
+                        <span>{item.message}</span>
+                        <small>{item.time}</small>
+                      </button>
+                    ))}
+                  </section>
+                )}
+              </div>
+              <button
+                className="header-icon-button"
+                onClick={() => setLight((value) => !value)}
+                title={light ? "Use dark mode" : "Use light mode"}
+                aria-label={light ? "Use dark mode" : "Use light mode"}
+              >
+                {light ? <Moon /> : <Sun />}
+              </button>
+              <button
+                className="header-logout-button"
+                onClick={logout}
+                title="Logout"
+                aria-label="Logout"
+              >
+                <LogOut />
+                <span>Logout</span>
+              </button>
+            </div>
+          </header>
+          <Routes>
+            <Route path="/dashboard" element={<DashboardPage />} />
+            <Route path="/reservations" element={<ReservationsPage />} />
+            <Route
+              path="/customers"
+              element={<CustomersPage onOpenProfile={setProfile} />}
+            />
+            <Route
+              path="/users"
+              element={<UserManagementPage onOpenProfile={setProfile} />}
+            />
+            <Route path="/sales" element={<SalesPage />} />
+            <Route path="/inventory" element={<InventoryPage />} />
+            <Route path="/points" element={<PointsPage />} />
+            <Route path="/reports" element={<ReportsPage />} />
+            <Route path="/settings" element={<SettingsPage />} />
+            <Route path="*" element={<Navigate to="/dashboard" replace />} />
+          </Routes>
+        </main>
+      </div>
+      {profile && (
+        <ProfileModal
+          profile={profile}
+          onClose={() => setProfile(null)}
+          onUpdated={(updated) => {
+            setCurrentProfile((current) =>
+              current?.id === updated.id ? { ...current, ...updated } : current,
+            );
+            setProfile(updated);
+          }}
+        />
+      )}
+      {demoPayment && (
+        <DemoPaymentModal
+          payment={demoPayment}
+          onClose={() => setDemoPayment(null)}
+        />
+      )}
+    </SessionTimeout>
+  );
 }
 
-function SessionTimeout({ children, onTimeout }: { children: ReactNode; onTimeout: () => void }) {
-  const [warning,setWarning]=useState(false);const [seconds,setSeconds]=useState(60);const lastActivity=useRef(Date.now());const warningRef=useRef(false);const timedOut=useRef(false);
-  const continueSession=useCallback(()=>{lastActivity.current=Date.now();timedOut.current=false;warningRef.current=false;setWarning(false);setSeconds(60);},[]);
-  useEffect(()=>{const activity=()=>{if(!warningRef.current)continueSession();};const events:Array<keyof WindowEventMap>=['mousemove','keydown','scroll','click','touchstart'];events.forEach(event=>window.addEventListener(event,activity,{passive:true}));const timer=window.setInterval(()=>{const elapsed=Date.now()-lastActivity.current;if(elapsed>=SESSION_TIMEOUT_MS&&!timedOut.current){timedOut.current=true;onTimeout();return;}if(elapsed>=SESSION_WARNING_MS){warningRef.current=true;setWarning(true);setSeconds(Math.max(0,Math.ceil((SESSION_TIMEOUT_MS-elapsed)/1000)));}},250);return()=>{window.clearInterval(timer);events.forEach(event=>window.removeEventListener(event,activity));};},[continueSession,onTimeout]);
-  return <>{children}{warning&&<div className="modal-backdrop"><section className="timeout-modal" role="alertdialog" aria-modal="true"><div className="warning-icon">!</div><h2>Are you still there?</h2><p>You have been inactive for 4 minutes. Your session will expire in <strong>{seconds} seconds</strong>.</p><div className="timeout-progress" aria-label={`${seconds} seconds remaining`}><span style={{width:`${seconds/60*100}%`}}/></div><div className="modal-actions"><button className="secondary-button" onClick={onTimeout}>Logout now</button><button className="primary-button" onClick={continueSession}>Continue session</button></div></section></div>}</>;
+function SessionTimeout({
+  children,
+  onTimeout,
+}: {
+  children: ReactNode;
+  onTimeout: () => void;
+}) {
+  const [warning, setWarning] = useState(false);
+  const [seconds, setSeconds] = useState(60);
+  const lastActivity = useRef(Date.now());
+  const warningRef = useRef(false);
+  const timedOut = useRef(false);
+  const continueSession = useCallback(() => {
+    lastActivity.current = Date.now();
+    timedOut.current = false;
+    warningRef.current = false;
+    setWarning(false);
+    setSeconds(60);
+  }, []);
+  useEffect(() => {
+    const activity = () => {
+      if (!warningRef.current) continueSession();
+    };
+    const events: Array<keyof WindowEventMap> = [
+      "mousemove",
+      "keydown",
+      "scroll",
+      "click",
+      "touchstart",
+    ];
+    events.forEach((event) =>
+      window.addEventListener(event, activity, { passive: true }),
+    );
+    const timer = window.setInterval(() => {
+      const elapsed = Date.now() - lastActivity.current;
+      if (elapsed >= SESSION_TIMEOUT_MS && !timedOut.current) {
+        timedOut.current = true;
+        onTimeout();
+        return;
+      }
+      if (elapsed >= SESSION_WARNING_MS) {
+        warningRef.current = true;
+        setWarning(true);
+        setSeconds(
+          Math.max(0, Math.ceil((SESSION_TIMEOUT_MS - elapsed) / 1000)),
+        );
+      }
+    }, 250);
+    return () => {
+      window.clearInterval(timer);
+      events.forEach((event) => window.removeEventListener(event, activity));
+    };
+  }, [continueSession, onTimeout]);
+  return (
+    <>
+      {children}
+      {warning && (
+        <div className="modal-backdrop">
+          <section
+            className="timeout-modal"
+            role="alertdialog"
+            aria-modal="true"
+          >
+            <div className="warning-icon">!</div>
+            <h2>Are you still there?</h2>
+            <p>
+              You have been inactive for 4 minutes. Your session will expire in{" "}
+              <strong>{seconds} seconds</strong>.
+            </p>
+            <div
+              className="timeout-progress"
+              aria-label={`${seconds} seconds remaining`}
+            >
+              <span style={{ width: `${(seconds / 60) * 100}%` }} />
+            </div>
+            <div className="modal-actions">
+              <button className="secondary-button" onClick={onTimeout}>
+                Logout now
+              </button>
+              <button className="primary-button" onClick={continueSession}>
+                Continue session
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
+    </>
+  );
 }
 
-function DashboardPage(){const [data,setData]=useState<any>(null);useEffect(()=>{apiRequest('/dashboard/summary').then(body=>setData(body.data)).catch(()=>undefined);},[]);if(!data)return <section className="metrics"><article className="metric teal"><span>Loading live dashboard.</span></article></section>;const metrics=[{label:"Today's bookings",value:String(data.todayBookings),note:'Active reservations today',color:'teal'},{label:data.staff?'Monthly revenue':'My purchases',value:peso(data.currentRevenueMinor),note:`${data.changePercent>=0?'+':''}${data.changePercent}% from previous month`,color:'blue'},{label:'Available courts',value:String(data.availableCourts),note:'Open for reservations',color:'purple'},{label:data.staff?'Total reservations':'My reservations',value:String(data.totalReservations),note:'Active reservation records',color:'orange'}];const maximum=Math.max(1,...data.trend.map((item:any)=>item.totalMinor));return <><section className="metrics">{metrics.map(item=><article className={`metric ${item.color} metric-hover`} key={item.label}><span>{item.label}</span><strong>{item.value}</strong><small>{item.note}</small></article>)}</section><section className="dashboard-grid"><article className="panel revenue-panel"><div className="trend-heading"><h2>Revenue trend <small>Last 7 days</small></h2><span className={data.changePercent>=0?'trend-positive':'trend-negative'}>{data.changePercent>=0?'':''} {Math.abs(data.changePercent)}%</span></div><div className="revenue-bars">{data.trend.map((item:any)=><div className="revenue-bar-column" key={item.date} title={`${new Date(item.date).toLocaleDateString()}: ${peso(item.totalMinor)}`}><span>{peso(item.totalMinor)}</span><i style={{height:`${Math.max(5,item.totalMinor/maximum*100)}%`}}/><small>{new Date(item.date).toLocaleDateString(undefined,{weekday:'short'})}</small></div>)}</div></article><article className="panel"><h2><CalendarDays/> Upcoming reservations</h2>{data.upcoming.length?<div className="upcoming-list">{data.upcoming.map((item:any)=><article key={item.id}><strong>{item.court.name}</strong><span>{formatLongDate(item.startsAt)}</span><small>{item.user.displayName} � {item.status}</small></article>)}</div>:<EmptyState title="No upcoming reservations" text="Confirmed bookings will appear here."/>}</article></section></>}
-type ApiField={name:string;label:string;type?:string;options?:Array<string|{label:string;value:string}>;placeholder?:string};
-const apiRequest=async(path:string,options?:RequestInit)=>{const response=await fetch(`/api/v1${path}`,{...options,credentials:'include',headers:{'content-type':'application/json',...(options?.headers??{})}});const body=response.status===204?{}:await response.json();if(!response.ok)throw new Error(body.error?.message??'Request failed.');if(body.payment?.checkoutUrl)window.location.assign(body.payment.checkoutUrl);if(body.payment?.demo)window.dispatchEvent(new CustomEvent<DemoPaymentData>('rallycourt:demo-payment',{detail:body.payment}));if(body.cashDrawer)window.alert(`Cash payment accepted.\n\nChange: ${peso(body.changeMinor??0)}\n\nThe printable receipt will open next. Printing it sends the drawer-open signal through a configured POS printer driver.`);if(body.receiptUrl)window.open(body.receiptUrl,'_blank','noopener,noreferrer');if(body.payment?.instructions)window.alert(`Payment pending\n\nReference: ${body.payment.reference}\n\n${body.payment.instructions}`);return body;};
-const peso=(minor:number)=>new Intl.NumberFormat('en-PH',{style:'currency',currency:'PHP'}).format(minor/100);
-const formatLongDate=(value:string|number|Date)=>new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Manila',month:'long',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit',second:'2-digit',hour12:true}).format(new Date(value));
+function DashboardPage() {
+  const [data, setData] = useState<any>(null);
+  useEffect(() => {
+    apiRequest("/dashboard/summary")
+      .then((body) => setData(body.data))
+      .catch(() => undefined);
+  }, []);
+  if (!data)
+    return (
+      <section className="metrics">
+        <article className="metric teal">
+          <span>Loading live dashboard…</span>
+        </article>
+      </section>
+    );
+  const metrics = [
+    {
+      label: "Today's bookings",
+      value: String(data.todayBookings),
+      note: "Active reservations today",
+      color: "teal",
+    },
+    {
+      label: data.staff ? "Monthly revenue" : "My purchases",
+      value: peso(data.currentRevenueMinor),
+      note: `${data.changePercent >= 0 ? "+" : ""}${data.changePercent}% from previous month`,
+      color: "blue",
+    },
+    {
+      label: "Available courts",
+      value: String(data.availableCourts),
+      note: "Open for reservations",
+      color: "purple",
+    },
+    {
+      label: data.staff ? "Total reservations" : "My reservations",
+      value: String(data.totalReservations),
+      note: "Active reservation records",
+      color: "orange",
+    },
+  ];
+  const maximum = Math.max(
+    1,
+    ...data.trend.map((item: any) => item.totalMinor),
+  );
+  return (
+    <>
+      <section className="metrics">
+        {metrics.map((item) => (
+          <article
+            className={`metric ${item.color} metric-hover`}
+            key={item.label}
+          >
+            <span>{item.label}</span>
+            <strong>{item.value}</strong>
+            <small>{item.note}</small>
+          </article>
+        ))}
+      </section>
+      <section className="dashboard-grid">
+        <article className="panel revenue-panel">
+          <div className="trend-heading">
+            <h2>
+              Revenue trend <small>Last 7 days</small>
+            </h2>
+            <span
+              className={
+                data.changePercent >= 0 ? "trend-positive" : "trend-negative"
+              }
+            >
+              {data.changePercent >= 0 ? "▲" : "▼"}{" "}
+              {Math.abs(data.changePercent)}%
+            </span>
+          </div>
+          <div className="revenue-bars">
+            {data.trend.map((item: any) => (
+              <div
+                className="revenue-bar-column"
+                key={item.date}
+                title={`${new Date(item.date).toLocaleDateString()}: ${peso(item.totalMinor)}`}
+              >
+                <span>{peso(item.totalMinor)}</span>
+                <i
+                  style={{
+                    height: `${Math.max(5, (item.totalMinor / maximum) * 100)}%`,
+                  }}
+                />
+                <small>
+                  {new Date(item.date).toLocaleDateString(undefined, {
+                    weekday: "short",
+                  })}
+                </small>
+              </div>
+            ))}
+          </div>
+        </article>
+        <article className="panel">
+          <h2>
+            <CalendarDays /> Upcoming reservations
+          </h2>
+          {data.upcoming.length ? (
+            <div className="upcoming-list">
+              {data.upcoming.map((item: any) => (
+                <article key={item.id}>
+                  <strong>{item.court.name}</strong>
+                  <span>{formatLongDate(item.startsAt)}</span>
+                  <small>
+                    {item.user.displayName} · {item.status}
+                  </small>
+                </article>
+              ))}
+            </div>
+          ) : (
+            <EmptyState
+              title="No upcoming reservations"
+              text="Confirmed bookings will appear here."
+            />
+          )}
+        </article>
+      </section>
+    </>
+  );
+}
+type ApiField = {
+  name: string;
+  label: string;
+  type?: string;
+  options?: Array<string | { label: string; value: string }>;
+  placeholder?: string;
+};
+const apiRequest = async (path: string, options?: RequestInit) => {
+  const response = await fetch(`/api/v1${path}`, {
+    ...options,
+    credentials: "include",
+    headers: {
+      "content-type": "application/json",
+      ...(options?.headers ?? {}),
+    },
+  });
+  const body = response.status === 204 ? {} : await response.json();
+  if (!response.ok) throw new Error(body.error?.message ?? "Request failed.");
+  if (body.payment?.checkoutUrl)
+    window.location.assign(body.payment.checkoutUrl);
+  if (body.payment?.demo)
+    window.dispatchEvent(
+      new CustomEvent<DemoPaymentData>("rallycourt:demo-payment", {
+        detail: body.payment,
+      }),
+    );
+  if (body.cashDrawer)
+    window.alert(
+      `Cash payment accepted.\n\nChange: ${peso(body.changeMinor ?? 0)}\n\nThe printable receipt will open next. Printing it sends the drawer-open signal through a configured POS printer driver.`,
+    );
+  if (body.receiptUrl)
+    window.open(body.receiptUrl, "_blank", "noopener,noreferrer");
+  if (body.payment?.instructions)
+    window.alert(
+      `Payment pending\n\nReference: ${body.payment.reference}\n\n${body.payment.instructions}`,
+    );
+  return body;
+};
+const peso = (minor: number) =>
+  new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP" }).format(
+    minor / 100,
+  );
+const formatLongDate = (value: string | number | Date) =>
+  new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Manila",
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: true,
+  }).format(new Date(value));
 
-function ReservationModal({profile,initialDate,onClose,onSaved}:{profile:ProfileData;initialDate?:string;onClose:()=>void;onSaved:()=>Promise<void>}){
-  const initialStart=initialDate?`${initialDate}T09:00`:'';const initialEnd=initialDate?`${initialDate}T10:00`:'';const [courts,setCourts]=useState<CourtData[]>([]);const [courtSearch,setCourtSearch]=useState('');const [customers,setCustomers]=useState<ProfileData[]>([]);const [products,setProducts]=useState<Product[]>([]);const [addonQuantities,setAddonQuantities]=useState<Record<string,number>>({});const [promos,setPromos]=useState<any[]>([]);const [courtIds,setCourtIds]=useState<string[]>([]);const [startsAt,setStartsAt]=useState(initialStart);const [endsAt,setEndsAt]=useState(initialEnd);const [customerEmail,setCustomerEmail]=useState(profile.email);const [promoCode,setPromoCode]=useState('');const [paymentMethod,setPaymentMethod]=useState('GCash');const [error,setError]=useState('');const [busy,setBusy]=useState(false);const isAdmin=['Super Administrator','Administrator','Court Manager'].includes(profile.role);
-  useEffect(()=>{Promise.all([apiRequest('/courts'),apiRequest('/promotions'),isAdmin?apiRequest('/customers'):Promise.resolve({data:[]}),apiRequest('/products')]).then(([courtData,promoData,customerData,productData])=>{setCourts(courtData.data.map((court:CourtData)=>({...court,imageUrl:court.imageUrl||COURT_IMAGES[court.type]})));setPromos(promoData.data.filter((item:any)=>item.active));setCustomers(customerData.data);setProducts(productData.data.filter((item:Product)=>item.status==='ACTIVE'&&item.stockQuantity>0));}).catch(reason=>setError(reason instanceof Error?reason.message:'Unable to load reservation options.'));},[isAdmin]);
-  const startIsPast=Boolean(startsAt)&&new Date(startsAt).getTime()<=Date.now();const endIsInvalid=Boolean(endsAt)&&Boolean(startsAt)&&new Date(endsAt).getTime()<=new Date(startsAt).getTime();const dateWarning=startIsPast?'The selected reservation date and time has already passed. Choose a future schedule to continue.':endIsInvalid?'The end date and time must be later than the start date and time.':'';const minimumDateTime=(()=>{const now=new Date();return new Date(now.getTime()-now.getTimezoneOffset()*60000).toISOString().slice(0,16);})();const filteredCourts=courts.filter(item=>`${item.name} ${item.type} ${item.location??''} ${item.amenities.join(' ')}`.toLowerCase().includes(courtSearch.toLowerCase()));const selectedCourts=courts.filter(item=>courtIds.includes(item.id));const minutes=startsAt&&endsAt?Math.max(0,(new Date(endsAt).getTime()-new Date(startsAt).getTime())/60000):0;const courtSubtotal=selectedCourts.reduce((sum,court)=>sum+Math.ceil(minutes*court.baseRateMinor/60),0);const promo=promos.find(item=>item.code===promoCode);const discount=Math.round(courtSubtotal*(promo?.discountPercent??0)/100);const courtTotal=courtSubtotal-discount;const addonsTotal=products.reduce((sum,item)=>sum+(addonQuantities[item.id]??0)*item.priceMinor,0);const total=courtTotal+addonsTotal;const reservationItems=Object.entries(addonQuantities).filter(([,quantity])=>quantity>0).map(([productId,quantity])=>({productId,quantity}));const toggleCourt=(id:string)=>setCourtIds(current=>current.includes(id)?current.filter(item=>item!==id):[...current,id]);
-  const submit=async(event:FormEvent)=>{event.preventDefault();if(dateWarning){setError(dateWarning);return;}setBusy(true);setError('');try{await apiRequest('/reservations',{method:'POST',body:JSON.stringify({customerEmail:isAdmin?customerEmail:undefined,courtIds,startsAt,endsAt,promoCode,paymentMethod,items:reservationItems})});await onSaved();onClose();}catch(reason){setError(reason instanceof Error?reason.message:'Reservation could not be saved.');setBusy(false);}};
-  return <div className="modal-backdrop"><section className="reservation-modal create-modal"><button className="modal-close" onClick={onClose} aria-label="Close"><X/></button><h2>Reserve a Court</h2><form onSubmit={submit}>{isAdmin&&<label>Customer<input list="reservation-customers" type="email" value={customerEmail} onChange={event=>setCustomerEmail(event.target.value)} placeholder="Search by email" required/><datalist id="reservation-customers">{customers.map(item=><option value={item.email} key={item.id}>{item.name}</option>)}</datalist></label>}<div><strong>Choose one or more courts</strong><label className="court-search">Search courts<input type="search" value={courtSearch} onChange={event=>setCourtSearch(event.target.value)} placeholder="Search and select courts by name, sport, location, or amenity"/></label>{!filteredCourts.length&&<div className="form-error">No matching courts found.</div>}<div className="court-picker">{filteredCourts.map(item=><button type="button" className={courtIds.includes(item.id)?'court-choice selected':'court-choice'} onClick={()=>toggleCourt(item.id)} key={item.id}><span className="court-photo" style={item.imageUrl?{backgroundImage:`url("${item.imageUrl}")`}:undefined}/><b>{item.name}</b><small>{item.type} � {peso(item.baseRateMinor)}/hour</small><small>{item.amenities.join(' � ')||'Standard court amenities'}</small></button>)}</div></div>{selectedCourts.length>0&&<section className="selected-courts"><div className="selected-courts-heading"><strong>Selected courts</strong><small>{selectedCourts.length} court{selectedCourts.length===1?'':'s'} included</small></div><div className="selected-court-header"><span>Court</span><span>Rate</span><span>Duration</span><span>Total</span><span/></div>{selectedCourts.map(item=><div className="selected-court-row" key={item.id}><div><strong>{item.name}</strong><small>{item.type} � {item.location||'Rally Court SportsHub'}</small></div><span>{peso(item.baseRateMinor)}/hour</span><span>{Math.round(minutes)} minutes</span><strong>{peso(Math.ceil(minutes*item.baseRateMinor/60))}</strong><button type="button" className="remove-line" onClick={()=>toggleCourt(item.id)} title="Remove court"><Trash2/></button></div>)}</section>}<ReservationItemsGrid products={products} quantities={addonQuantities} onChange={setAddonQuantities}/><div className="reservation-times"><label>Start date & time<input type="datetime-local" min={minimumDateTime} value={startsAt} onChange={event=>setStartsAt(event.target.value)} required/></label><label>End date & time<input type="datetime-local" min={startsAt||minimumDateTime} value={endsAt} onChange={event=>setEndsAt(event.target.value)} required/></label></div>{dateWarning&&<div className="form-error reservation-date-warning">{dateWarning}</div>}<div className="reservation-times"><label>Promo<select value={promoCode} onChange={event=>setPromoCode(event.target.value)}><option value="">No promotion</option>{promos.map(item=><option value={item.code} key={item.id}>{item.name} ({item.discountPercent}% off)</option>)}</select></label><label>Deposit payment<select value={paymentMethod} onChange={event=>setPaymentMethod(event.target.value)}><option>GCash</option><option>Stripe</option><option>Card</option><option>PayPal</option><option>Bank Transfer</option><option>Account Credit</option><option>Cash</option></select></label></div><div className="reservation-breakdown"><div><span>Courts</span><strong>{peso(courtSubtotal)}</strong></div>{discount>0&&<div><span>Promotion discount</span><strong>-{peso(discount)}</strong></div>}<div><span>Products</span><strong>{peso(addonsTotal)}</strong></div><div className="reservation-total"><span>Total {peso(total)}</span><strong>50% deposit: {peso(Math.ceil(total/2))}</strong></div></div>{error&&<div className="form-error">{error}</div>}<div className="modal-actions"><button type="button" className="secondary-button" onClick={onClose}>Cancel</button><button className="primary-button" disabled={busy||!courtIds.length||total<=0||Boolean(dateWarning)}>{busy?'Saving...':'Continue to deposit'}</button></div></form></section></div>;
+function ReservationModal({
+  profile,
+  initialDate,
+  onClose,
+  onSaved,
+}: {
+  profile: ProfileData;
+  initialDate?: string;
+  onClose: () => void;
+  onSaved: () => Promise<void>;
+}) {
+  const initialStart = initialDate ? `${initialDate}T09:00` : "";
+  const initialEnd = initialDate ? `${initialDate}T10:00` : "";
+  const [courts, setCourts] = useState<CourtData[]>([]);
+  const [courtSearch, setCourtSearch] = useState("");
+  const [customers, setCustomers] = useState<ProfileData[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [addonQuantities, setAddonQuantities] = useState<
+    Record<string, number>
+  >({});
+  const [promos, setPromos] = useState<any[]>([]);
+  const [courtIds, setCourtIds] = useState<string[]>([]);
+  const [startsAt, setStartsAt] = useState(initialStart);
+  const [endsAt, setEndsAt] = useState(initialEnd);
+  const [customerEmail, setCustomerEmail] = useState(profile.email);
+  const [promoCode, setPromoCode] = useState("");
+  const [paymentMethod, setPaymentMethod] = useState("GCash");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const isAdmin = [
+    "Super Administrator",
+    "Administrator",
+    "Court Manager",
+  ].includes(profile.role);
+  useEffect(() => {
+    Promise.all([
+      apiRequest("/courts"),
+      apiRequest("/promotions"),
+      isAdmin ? apiRequest("/customers") : Promise.resolve({ data: [] }),
+      apiRequest("/products"),
+    ])
+      .then(([courtData, promoData, customerData, productData]) => {
+        setCourts(
+          courtData.data.map((court: CourtData) => ({
+            ...court,
+            imageUrl: court.imageUrl || COURT_IMAGES[court.type],
+          })),
+        );
+        setPromos(promoData.data.filter((item: any) => item.active));
+        setCustomers(customerData.data);
+        setProducts(
+          productData.data.filter(
+            (item: Product) =>
+              item.status === "ACTIVE" && item.stockQuantity > 0,
+          ),
+        );
+      })
+      .catch((reason) =>
+        setError(
+          reason instanceof Error
+            ? reason.message
+            : "Unable to load reservation options.",
+        ),
+      );
+  }, [isAdmin]);
+  const startIsPast =
+    Boolean(startsAt) && new Date(startsAt).getTime() <= Date.now();
+  const endIsInvalid =
+    Boolean(endsAt) &&
+    Boolean(startsAt) &&
+    new Date(endsAt).getTime() <= new Date(startsAt).getTime();
+  const dateWarning = startIsPast
+    ? "The selected reservation date and time has already passed. Choose a future schedule to continue."
+    : endIsInvalid
+      ? "The end date and time must be later than the start date and time."
+      : "";
+  const minimumDateTime = (() => {
+    const now = new Date();
+    return new Date(now.getTime() - now.getTimezoneOffset() * 60000)
+      .toISOString()
+      .slice(0, 16);
+  })();
+  const filteredCourts = courts.filter((item) =>
+    `${item.name} ${item.type} ${item.location ?? ""} ${item.amenities.join(" ")}`
+      .toLowerCase()
+      .includes(courtSearch.toLowerCase()),
+  );
+  const selectedCourts = courts.filter((item) => courtIds.includes(item.id));
+  const minutes =
+    startsAt && endsAt
+      ? Math.max(
+          0,
+          (new Date(endsAt).getTime() - new Date(startsAt).getTime()) / 60000,
+        )
+      : 0;
+  const courtSubtotal = selectedCourts.reduce(
+    (sum, court) => sum + Math.ceil((minutes * court.baseRateMinor) / 60),
+    0,
+  );
+  const promo = promos.find((item) => item.code === promoCode);
+  const discount = Math.round(
+    (courtSubtotal * (promo?.discountPercent ?? 0)) / 100,
+  );
+  const courtTotal = courtSubtotal - discount;
+  const addonsTotal = products.reduce(
+    (sum, item) => sum + (addonQuantities[item.id] ?? 0) * item.priceMinor,
+    0,
+  );
+  const total = courtTotal + addonsTotal;
+  const reservationItems = Object.entries(addonQuantities)
+    .filter(([, quantity]) => quantity > 0)
+    .map(([productId, quantity]) => ({ productId, quantity }));
+  const toggleCourt = (id: string) =>
+    setCourtIds((current) =>
+      current.includes(id)
+        ? current.filter((item) => item !== id)
+        : [...current, id],
+    );
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (dateWarning) {
+      setError(dateWarning);
+      return;
+    }
+    setBusy(true);
+    setError("");
+    try {
+      await apiRequest("/reservations", {
+        method: "POST",
+        body: JSON.stringify({
+          customerEmail: isAdmin ? customerEmail : undefined,
+          courtIds,
+          startsAt,
+          endsAt,
+          promoCode,
+          paymentMethod,
+          items: reservationItems,
+        }),
+      });
+      await onSaved();
+      onClose();
+    } catch (reason) {
+      setError(
+        reason instanceof Error
+          ? reason.message
+          : "Reservation could not be saved.",
+      );
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="modal-backdrop">
+      <section className="reservation-modal create-modal">
+        <button className="modal-close" onClick={onClose} aria-label="Close">
+          <X />
+        </button>
+        <h2>Reserve a Court</h2>
+        <form onSubmit={submit}>
+          {isAdmin && (
+            <label>
+              Customer
+              <input
+                list="reservation-customers"
+                type="email"
+                value={customerEmail}
+                onChange={(event) => setCustomerEmail(event.target.value)}
+                placeholder="Search by email"
+                required
+              />
+              <datalist id="reservation-customers">
+                {customers.map((item) => (
+                  <option value={item.email} key={item.id}>
+                    {item.name}
+                  </option>
+                ))}
+              </datalist>
+            </label>
+          )}
+          <div>
+            <strong>Choose one or more courts</strong>
+            <label className="court-search">
+              Search courts
+              <input
+                type="search"
+                value={courtSearch}
+                onChange={(event) => setCourtSearch(event.target.value)}
+                placeholder="Search and select courts by name, sport, location, or amenity"
+              />
+            </label>
+            {!filteredCourts.length && (
+              <div className="form-error">No matching courts found.</div>
+            )}
+            <div className="court-picker">
+              {filteredCourts.map((item) => (
+                <button
+                  type="button"
+                  className={
+                    courtIds.includes(item.id)
+                      ? "court-choice selected"
+                      : "court-choice"
+                  }
+                  onClick={() => toggleCourt(item.id)}
+                  key={item.id}
+                >
+                  <span
+                    className="court-photo"
+                    style={
+                      item.imageUrl
+                        ? { backgroundImage: `url("${item.imageUrl}")` }
+                        : undefined
+                    }
+                  />
+                  <b>{item.name}</b>
+                  <small>
+                    {item.type} · {peso(item.baseRateMinor)}/hour
+                  </small>
+                  <small>
+                    {item.amenities.join(" · ") || "Standard court amenities"}
+                  </small>
+                </button>
+              ))}
+            </div>
+          </div>
+          {selectedCourts.length > 0 && (
+            <section className="selected-courts">
+              <div className="selected-courts-heading">
+                <strong>Selected courts</strong>
+                <small>
+                  {selectedCourts.length} court
+                  {selectedCourts.length === 1 ? "" : "s"} included
+                </small>
+              </div>
+              <div className="selected-court-header">
+                <span>Court</span>
+                <span>Rate</span>
+                <span>Duration</span>
+                <span>Total</span>
+                <span />
+              </div>
+              {selectedCourts.map((item) => (
+                <div className="selected-court-row" key={item.id}>
+                  <div>
+                    <strong>{item.name}</strong>
+                    <small>
+                      {item.type} · {item.location || "Rally Court SportsHub"}
+                    </small>
+                  </div>
+                  <span>{peso(item.baseRateMinor)}/hour</span>
+                  <span>{Math.round(minutes)} minutes</span>
+                  <strong>
+                    {peso(Math.ceil((minutes * item.baseRateMinor) / 60))}
+                  </strong>
+                  <button
+                    type="button"
+                    className="remove-line"
+                    onClick={() => toggleCourt(item.id)}
+                    title="Remove court"
+                  >
+                    <Trash2 />
+                  </button>
+                </div>
+              ))}
+            </section>
+          )}
+          <ReservationItemsGrid
+            products={products}
+            quantities={addonQuantities}
+            onChange={setAddonQuantities}
+          />
+          <div className="reservation-times">
+            <label>
+              Start date & time
+              <input
+                type="datetime-local"
+                min={minimumDateTime}
+                value={startsAt}
+                onChange={(event) => setStartsAt(event.target.value)}
+                required
+              />
+            </label>
+            <label>
+              End date & time
+              <input
+                type="datetime-local"
+                min={startsAt || minimumDateTime}
+                value={endsAt}
+                onChange={(event) => setEndsAt(event.target.value)}
+                required
+              />
+            </label>
+          </div>
+          {dateWarning && (
+            <div className="form-error reservation-date-warning">
+              {dateWarning}
+            </div>
+          )}
+          <div className="reservation-times">
+            <label>
+              Promo
+              <select
+                value={promoCode}
+                onChange={(event) => setPromoCode(event.target.value)}
+              >
+                <option value="">No promotion</option>
+                {promos.map((item) => (
+                  <option value={item.code} key={item.id}>
+                    {item.name} ({item.discountPercent}% off)
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Deposit payment
+              <select
+                value={paymentMethod}
+                onChange={(event) => setPaymentMethod(event.target.value)}
+              >
+                <option>GCash</option>
+                <option>Stripe</option>
+                <option>Card</option>
+                <option>PayPal</option>
+                <option>Bank Transfer</option>
+                <option>Account Credit</option>
+                <option>Cash</option>
+              </select>
+            </label>
+          </div>
+          <div className="reservation-breakdown">
+            <div>
+              <span>Courts</span>
+              <strong>{peso(courtSubtotal)}</strong>
+            </div>
+            {discount > 0 && (
+              <div>
+                <span>Promotion discount</span>
+                <strong>-{peso(discount)}</strong>
+              </div>
+            )}
+            <div>
+              <span>Products</span>
+              <strong>{peso(addonsTotal)}</strong>
+            </div>
+            <div className="reservation-total">
+              <span>Total {peso(total)}</span>
+              <strong>50% deposit: {peso(Math.ceil(total / 2))}</strong>
+            </div>
+          </div>
+          {error && <div className="form-error">{error}</div>}
+          <div className="modal-actions">
+            <button
+              type="button"
+              className="secondary-button"
+              onClick={onClose}
+            >
+              Cancel
+            </button>
+            <button
+              className="primary-button"
+              disabled={
+                busy || !courtIds.length || total <= 0 || Boolean(dateWarning)
+              }
+            >
+              {busy ? "Saving..." : "Continue to deposit"}
+            </button>
+          </div>
+        </form>
+      </section>
+    </div>
+  );
 }
 
-function PromotionsSettings(){const [items,setItems]=useState<any[]>([]);const [open,setOpen]=useState(false);const load=useCallback(()=>apiRequest('/promotions').then(body=>setItems(body.data)),[]);useEffect(()=>{void load();},[load]);return <><PagePanel title="Pricing Promotions" action="Add Promotion" onAction={()=>setOpen(true)}><DataTable headers={['Name','Code','Discount','Valid From','Valid Until','Status']} rows={items.map(item=>[item.name,item.code,`${item.discountPercent}%`,formatLongDate(item.validFrom),formatLongDate(item.validUntil),item.active?'Active':'Inactive'])}/></PagePanel>{open&&<QuickCreateModal title="Add Promotion" fields={[{name:'name',label:'Promotion Name'},{name:'code',label:'Promo Code'},{name:'discountPercent',label:'Discount %',type:'number'},{name:'validFrom',label:'Valid From',type:'datetime-local'},{name:'validUntil',label:'Valid Until',type:'datetime-local'}]} onClose={()=>setOpen(false)} onSave={async values=>{await apiRequest('/promotions',{method:'POST',body:JSON.stringify({...values,active:true})});await load();setOpen(false);}}/>}</>;}
-function AvailabilitySettings(){const [courts,setCourts]=useState<CourtData[]>([]);const [mode,setMode]=useState<'hours'|'closure'|null>(null);const load=useCallback(()=>apiRequest('/courts').then(body=>setCourts(body.data)),[]);useEffect(()=>{void load();},[load]);return <><PagePanel title="Court Availability"><div className="availability-actions"><button className="primary-button" onClick={()=>setMode('hours')}>Set weekly hours</button><button className="secondary-button" onClick={()=>setMode('closure')}>Add closed period</button></div><div className="availability-list">{courts.map(court=><article key={court.id}><strong>{court.name}</strong><span>{court.availability.length?court.availability.map(item=>`${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][item.dayOfWeek]} ${item.openTime}-${item.closeTime}`).join(' � '):'No restriction: available all day'}</span><small>{court.closures.length?`Upcoming closures: ${court.closures.length}`:'No upcoming closures'}</small></article>)}</div></PagePanel>{mode==='hours'&&<QuickCreateModal title="Set Weekly Hours" fields={[{name:'courtId',label:'Court',options:courts.map(item=>item.id)},{name:'dayOfWeek',label:'Day',options:['0','1','2','3','4','5','6']},{name:'openTime',label:'Opening Time',type:'time'},{name:'closeTime',label:'Closing Time',type:'time'}]} onClose={()=>setMode(null)} onSave={async values=>{await apiRequest('/court-availability',{method:'POST',body:JSON.stringify(values)});await load();setMode(null);}}/>}{mode==='closure'&&<QuickCreateModal title="Add Closed Period" fields={[{name:'courtId',label:'Court',options:courts.map(item=>item.id)},{name:'startsAt',label:'Closed From',type:'datetime-local'},{name:'endsAt',label:'Closed Until',type:'datetime-local'},{name:'reason',label:'Reason'}]} onClose={()=>setMode(null)} onSave={async values=>{await apiRequest('/court-closures',{method:'POST',body:JSON.stringify(values)});await load();setMode(null);}}/>}</>;}
+function PromotionsSettings() {
+  const [items, setItems] = useState<any[]>([]);
+  const [open, setOpen] = useState(false);
+  const load = useCallback(
+    () => apiRequest("/promotions").then((body) => setItems(body.data)),
+    [],
+  );
+  useEffect(() => {
+    void load();
+  }, [load]);
+  return (
+    <>
+      <PagePanel
+        title="Pricing Promotions"
+        action="Add Promotion"
+        onAction={() => setOpen(true)}
+      >
+        <DataTable
+          headers={[
+            "Name",
+            "Code",
+            "Discount",
+            "Valid From",
+            "Valid Until",
+            "Status",
+          ]}
+          rows={items.map((item) => [
+            item.name,
+            item.code,
+            `${item.discountPercent}%`,
+            formatLongDate(item.validFrom),
+            formatLongDate(item.validUntil),
+            item.active ? "Active" : "Inactive",
+          ])}
+        />
+      </PagePanel>
+      {open && (
+        <QuickCreateModal
+          title="Add Promotion"
+          fields={[
+            { name: "name", label: "Promotion Name" },
+            { name: "code", label: "Promo Code" },
+            { name: "discountPercent", label: "Discount %", type: "number" },
+            { name: "validFrom", label: "Valid From", type: "datetime-local" },
+            {
+              name: "validUntil",
+              label: "Valid Until",
+              type: "datetime-local",
+            },
+          ]}
+          onClose={() => setOpen(false)}
+          onSave={async (values) => {
+            await apiRequest("/promotions", {
+              method: "POST",
+              body: JSON.stringify({ ...values, active: true }),
+            });
+            await load();
+            setOpen(false);
+          }}
+        />
+      )}
+    </>
+  );
+}
+function AvailabilitySettings() {
+  const [courts, setCourts] = useState<CourtData[]>([]);
+  const [mode, setMode] = useState<"hours" | "closure" | null>(null);
+  const load = useCallback(
+    () => apiRequest("/courts").then((body) => setCourts(body.data)),
+    [],
+  );
+  useEffect(() => {
+    void load();
+  }, [load]);
+  return (
+    <>
+      <PagePanel title="Court Availability">
+        <div className="availability-actions">
+          <button className="primary-button" onClick={() => setMode("hours")}>
+            Set weekly hours
+          </button>
+          <button
+            className="secondary-button"
+            onClick={() => setMode("closure")}
+          >
+            Add closed period
+          </button>
+        </div>
+        <div className="availability-list">
+          {courts.map((court) => (
+            <article key={court.id}>
+              <strong>{court.name}</strong>
+              <span>
+                {court.availability.length
+                  ? court.availability
+                      .map(
+                        (item) =>
+                          `${["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][item.dayOfWeek]} ${item.openTime}-${item.closeTime}`,
+                      )
+                      .join(" · ")
+                  : "No restriction: available all day"}
+              </span>
+              <small>
+                {court.closures.length
+                  ? `Upcoming closures: ${court.closures.length}`
+                  : "No upcoming closures"}
+              </small>
+            </article>
+          ))}
+        </div>
+      </PagePanel>
+      {mode === "hours" && (
+        <QuickCreateModal
+          title="Set Weekly Hours"
+          fields={[
+            {
+              name: "courtId",
+              label: "Court",
+              options: courts.map((item) => item.id),
+            },
+            {
+              name: "dayOfWeek",
+              label: "Day",
+              options: ["0", "1", "2", "3", "4", "5", "6"],
+            },
+            { name: "openTime", label: "Opening Time", type: "time" },
+            { name: "closeTime", label: "Closing Time", type: "time" },
+          ]}
+          onClose={() => setMode(null)}
+          onSave={async (values) => {
+            await apiRequest("/court-availability", {
+              method: "POST",
+              body: JSON.stringify(values),
+            });
+            await load();
+            setMode(null);
+          }}
+        />
+      )}
+      {mode === "closure" && (
+        <QuickCreateModal
+          title="Add Closed Period"
+          fields={[
+            {
+              name: "courtId",
+              label: "Court",
+              options: courts.map((item) => item.id),
+            },
+            { name: "startsAt", label: "Closed From", type: "datetime-local" },
+            { name: "endsAt", label: "Closed Until", type: "datetime-local" },
+            { name: "reason", label: "Reason" },
+          ]}
+          onClose={() => setMode(null)}
+          onSave={async (values) => {
+            await apiRequest("/court-closures", {
+              method: "POST",
+              body: JSON.stringify(values),
+            });
+            await load();
+            setMode(null);
+          }}
+        />
+      )}
+    </>
+  );
+}
 
-function ReservationsPage(){const [open,setOpen]=useState(false);const [selectedDate,setSelectedDate]=useState<string>();const [rows,setRows]=useState<CalendarReservation[]>([]);const [calendarRows,setCalendarRows]=useState<CalendarReservation[]>([]);const [holidays,setHolidays]=useState<CalendarHoliday[]>([]);const [courts,setCourts]=useState<CourtData[]>([]);const [profile,setProfile]=useState<ProfileData|null>(null);const load=useCallback(()=>Promise.all([apiRequest('/reservations'),apiRequest('/reservations/calendar'),apiRequest('/courts'),apiRequest('/auth/me')]).then(([reservations,calendar,courtData,auth])=>{setRows(reservations.data);setCalendarRows(calendar.data);setHolidays(calendar.holidays??[]);setCourts(courtData.data);const u=auth.user;setProfile({id:u.id,name:u.displayName,email:u.email,role:u.roles[0]??'Customer',roles:u.roles,status:'Active'});}).catch(()=>setRows([])),[]);useEffect(()=>{void load();},[load]);return (
-<>{profile?.roles?.includes('Customer')&&<CustomerAccountPanel/>}<ReservationCalendar reservations={calendarRows} courts={courts} holidays={holidays} onChooseDate={date=>{setSelectedDate(date);setOpen(true);}}/><PagePanel title="All Reservations" action="New Reservation" onAction={()=>{setSelectedDate(undefined);setOpen(true);}}><div className="table-wrap"><table><thead><tr><th>Reference</th><th>Customer</th><th>Court</th><th>Add-ons</th><th>Date & Time</th><th>Amount</th><th>Payment</th><th>Status</th><th>Action</th></tr></thead><tbody>{rows.length?rows.map((item:any)=><tr key={item.id}><td>{item.reference}</td><td>{item.user.displayName}</td><td>{item.courts?.length?item.courts.map((line:any)=>line.court.name).join(', '):item.court.name}</td><td>{item.items?.length?item.items.map((line:any)=>`${line.quantity}x ${line.product.name}`).join(', '):'None'}</td><td>{formatLongDate(item.startsAt)} - {formatLongDate(item.endsAt)}</td><td>{peso(item.totalMinor)}</td><td>{item.fullyPaid?'Fully paid':`${peso(item.paidMinor)} paid � ${peso(item.balanceMinor)} due`}</td><td>{item.displayStatus??item.status}{item.items?.length?` � ${item.items.length} add-on${item.items.length===1?'':'s'}`:''}</td><td>{item.locked?<span className="reservation-locked">Consumed / locked</span>:item.status==='AWAITING_PAYMENT'?<button className="table-action" onClick={()=>void apiRequest(`/reservations/${encodeURIComponent(item.id)}/retry-payment`,{method:'POST'})}>Continue deposit</button>:item.balanceMinor>0?<button className="table-action" onClick={()=>void apiRequest(`/reservations/${encodeURIComponent(item.id)}/pay-balance`,{method:'POST',body:JSON.stringify({paymentMethod:'GCash'})})}>Pay balance {peso(item.balanceMinor)}</button>:<button className="table-action" onClick={()=>window.open(`/api/v1/reservations/${item.id}/receipt`,'_blank')}>Claim ticket</button>}</td></tr>):<tr><td colSpan={9} className="table-empty">No records found</td></tr>}</tbody></table></div></PagePanel>{open&&profile&&<ReservationModal profile={profile!} initialDate={selectedDate} onClose={()=>setOpen(false)} onSaved={load}/>}</>)}
-function CustomersPage({onOpenProfile}:{onOpenProfile:(profile:ProfileData)=>void}){const [open,setOpen]=useState(false);const [customers,setCustomers]=useState<ProfileData[]>([]);const load=useCallback(()=>apiRequest('/customers').then(body=>setCustomers(body.data.map((item:ProfileData)=>({...item,role:'Customer'})))).catch(()=>setCustomers([])),[]);useEffect(()=>{void load();},[load]);return <><PagePanel title="Customer Profiles" action="Add Customer" onAction={()=>setOpen(true)}><div className="table-wrap"><table><thead><tr><th>Customer</th><th>Email</th><th>Phone</th><th>Classification</th><th>Reservations</th><th>Total Spent</th><th>Status</th></tr></thead><tbody>{customers.length?customers.map(customer=><tr key={customer.id}><td><button className="profile-link" onClick={()=>onOpenProfile(customer)}><span className="mini-avatar">{customer.avatarUrl?<img src={customer.avatarUrl} alt=""/>:initials(customer.name)}</span><span>{customer.name}</span></button></td><td>{customer.email}</td><td>{customer.phone||'-'}</td><td>{customer.classification}</td><td>{customer.reservations??0}</td><td>{peso(customer.totalSpentMinor??0)}</td><td>{customer.status}</td></tr>):<tr><td className="table-empty" colSpan={7}>No records found</td></tr>}</tbody></table></div></PagePanel>{open&&<QuickCreateModal title="Add Customer" fields={[{name:'name',label:'Customer Name'},{name:'email',label:'Email',type:'email'},{name:'phone',label:'Phone',type:'tel'}]} onClose={()=>setOpen(false)} onSave={async values=>{await apiRequest('/customers',{method:'POST',body:JSON.stringify(values)});await load();setOpen(false);}}/>}</>}
-function ProductLabelModal({product,onClose}:{product:Product;onClose:()=>void}){const qrValue=`rallycourt://product/${product.id}`;return <div className="modal-backdrop"><section className="product-label-modal"><button className="modal-close" onClick={onClose} aria-label="Close"><X/></button>{product.imageUrl&&<img className="product-label-image" src={product.imageUrl} alt=""/>}<h2>{product.name}</h2><span>{product.category} � {peso(product.priceMinor)}</span><QRCode value={qrValue} size={180} bgColor="#ffffff" fgColor="#10182b"/><strong>{product.barcode}</strong><small>SKU: {product.sku}</small><div className="modal-actions"><button className="secondary-button" onClick={onClose}>Close</button><button className="primary-button" onClick={()=>window.print()}>Print label</button></div></section></div>}
-function InventoryPage(){const [open,setOpen]=useState(false);const [products,setProducts]=useState<Product[]>([]);const [label,setLabel]=useState<Product|null>(null);const load=useCallback(()=>apiRequest('/products').then(body=>setProducts(body.data)).catch(()=>setProducts([])),[]);useEffect(()=>{void load();},[load]);return <><PagePanel title="All Products" action="New Product" onAction={()=>setOpen(true)}><div className="table-wrap"><table><thead><tr><th>Product</th><th>Category</th><th>SKU</th><th>Barcode</th><th>Price</th><th>Stock</th><th>Status</th><th>Label</th></tr></thead><tbody>{products.length?products.map(item=><tr key={item.id}><td><div className="inventory-product">{item.imageUrl?<img src={item.imageUrl} alt=""/>:<span><Package/></span>}<strong>{item.name}</strong></div></td><td>{item.category}</td><td>{item.sku}</td><td>{item.barcode||'-'}</td><td>{peso(item.priceMinor)}</td><td>{item.stockQuantity}</td><td>{item.status}</td><td><button className="table-action" onClick={()=>setLabel(item)}>QR label</button></td></tr>):<tr><td className="table-empty" colSpan={8}>No records found</td></tr>}</tbody></table></div></PagePanel>{open&&<QuickCreateModal title="New Product" fields={[{name:'name',label:'Product Name'},{name:'category',label:'Category'},{name:'sku',label:'SKU'},{name:'barcode',label:'Barcode'},{name:'imageUrl',label:'Product Image URL',type:'url'},{name:'description',label:'Description (optional)'},{name:'price',label:'Price',type:'number'},{name:'stock',label:'Stock Quantity',type:'number'}]} onClose={()=>setOpen(false)} onSave={async values=>{const body=await apiRequest('/products',{method:'POST',body:JSON.stringify(values)});await load();setOpen(false);setLabel(body.data);}}/>}{label&&<ProductLabelModal product={label} onClose={()=>setLabel(null)}/>}</>}function SalesPage(){const [open,setOpen]=useState(false);const [sales,setSales]=useState<any[]>([]);const [products,setProducts]=useState<Product[]>([]);const load=useCallback(()=>Promise.all([apiRequest('/sales'),apiRequest('/products')]).then(([history,inventory])=>{setSales(history.data);setProducts(inventory.data.filter((item:Product)=>item.status==='ACTIVE'));}).catch(()=>{setSales([]);setProducts([]);}),[]);useEffect(()=>{void load();},[load]);const retry=async(id:string)=>{await apiRequest(`/sales/${encodeURIComponent(id)}/retry-payment`,{method:'POST'});};return <><PagePanel title="Sales History" action="New Sale" onAction={()=>setOpen(true)}><div className="table-wrap"><table><thead><tr><th>Invoice</th><th>Customer</th><th>Date</th><th>Items</th><th>Amount</th><th>Payment</th><th>Status</th><th>Action</th></tr></thead><tbody>{sales.length?sales.map(item=><tr key={item.id}><td>{item.invoiceNumber}</td><td>{item.customer?.displayName??item.customerName??'Walk-in'}</td><td>{formatLongDate(item.createdAt)}</td><td>{item.items.map((line:any)=>`${line.quantity}x ${line.product.name}`).join(', ')}</td><td>{peso(item.totalMinor)}</td><td>{item.paymentMethod}</td><td>{item.status}</td><td>{['PENDING_PAYMENT','PAYMENT_FAILED'].includes(item.status)?<button className="table-action" onClick={()=>void retry(item.id)}>Continue payment</button>:item.status==='COMPLETED'?<button className="table-action" onClick={()=>window.open(`/api/v1/sales/${item.id}/receipt`,'_blank')}>Receipt</button>:'-'}</td></tr>):<tr><td className="table-empty" colSpan={8}>No records found</td></tr>}</tbody></table></div></PagePanel>{open&&<SaleModal products={products} onClose={()=>setOpen(false)} onSave={async values=>{await apiRequest('/sales',{method:'POST',body:JSON.stringify(values)});await load();setOpen(false);}}/>}</>}
-function CustomerAccountPanel(){const [account,setAccount]=useState<any>(null);useEffect(()=>{apiRequest('/customer-account').then(body=>setAccount(body.data)).catch(()=>undefined);},[]);if(!account)return null;return <PagePanel title="My account credit & refunds"><section className="customer-credit-summary"><div><span>Available account credit</span><strong>{peso(account.creditBalanceMinor)}</strong><small>Usable for your next walk-in purchase or court reservation.</small></div><div><span>Upcoming reservations</span><strong>{account.upcoming.length}</strong><small>Full details are also shown in notifications.</small></div></section><div className="table-wrap"><table><thead><tr><th>Credited on</th><th>Reason</th><th>Amount</th></tr></thead><tbody>{account.refunds.length?account.refunds.map((item:any)=><tr key={item.id}><td>{formatLongDate(item.createdAt)}</td><td>{item.description}</td><td>{peso(item.amountMinor)}</td></tr>):<tr><td colSpan={3} className="table-empty">No refunded unconsumed reservations or products.</td></tr>}</tbody></table></div></PagePanel>}
-function PointsPage(){const [customers,setCustomers]=useState<any[]>([]);const [cards,setCards]=useState(false);useEffect(()=>{apiRequest('/points').then(body=>setCustomers(body.data)).catch(()=>setCustomers([]));},[]);return <PagePanel title="Customer loyalty ranking"><div className="points-toolbar"><span>{customers.length} customers � highest points first</span><button className="secondary-button" onClick={()=>setCards(value=>!value)}>{cards?'Show grid':'Show KPI cards'}</button></div>{cards?<div className="points-cards">{customers.map((customer,index)=><article key={customer.id}><span>#{index+1}</span><div className="mini-avatar">{customer.profile?.avatarUrl?<img src={customer.profile.avatarUrl} alt=""/>:initials(customer.displayName)}</div><h3>{customer.displayName}</h3><small>{customer.email}</small><strong>{customer.loyaltyPoints} points</strong><em>{peso(customer.creditBalanceMinor)} credit</em></article>)}</div>:<div className="table-wrap"><table><thead><tr><th>Rank</th><th>Customer</th><th>Email</th><th>Points</th><th>Account credit</th><th>Latest activity</th></tr></thead><tbody>{customers.map((customer,index)=><tr key={customer.id}><td>#{index+1}</td><td>{customer.displayName}</td><td>{customer.email}</td><td><strong>{customer.loyaltyPoints}</strong></td><td>{peso(customer.creditBalanceMinor)}</td><td>{customer.pointTransactions[0]?`${customer.pointTransactions[0].description} (+${customer.pointTransactions[0].points})`:'No points yet'}</td></tr>)}</tbody></table></div>}</PagePanel>}
-function ReportsPage(){
-const [data,setData]=useState({totalRevenueMinor:0,totalBookings:0,products:0,totalSales:0});const [catalog,setCatalog]=useState<ReportDefinition[]>([]);const [category,setCategory]=useState<'Sales'|'Inventory'|'Users'>('Sales');const [reportId,setReportId]=useState('');const [parameters,setParameters]=useState<Record<string,string>>({});const [result,setResult]=useState<ReportResult|null>(null);const [busy,setBusy]=useState(false);const [error,setError]=useState('');useEffect(()=>{Promise.all([apiRequest('/reports/summary'),apiRequest('/reports/catalog')]).then(([summary,reports])=>{setData(summary.data);setCatalog(reports.data);const first=reports.data[0] as ReportDefinition|undefined;if(first){setReportId(first.id);setParameters(Object.fromEntries(first.parameters.map(parameter=>[parameter.name,parameter.defaultValue??''])));}}).catch(reason=>setError(reason instanceof Error?reason.message:'Unable to load reports.'));},[]);const available=catalog.filter(item=>item.category===category);const selected=catalog.find(item=>item.id===reportId);const chooseCategory=(value:'Sales'|'Inventory'|'Users')=>{setCategory(value);const first=catalog.find(item=>item.category===value);if(first){setReportId(first.id);setParameters(Object.fromEntries(first.parameters.map(parameter=>[parameter.name,parameter.defaultValue??''])));setResult(null);}};const chooseReport=(id:string)=>{setReportId(id);const definition=catalog.find(item=>item.id===id);if(definition)setParameters(Object.fromEntries(definition.parameters.map(parameter=>[parameter.name,parameter.defaultValue??''])));setResult(null);};const run=async(event:FormEvent)=>{event.preventDefault();setBusy(true);setError('');try{const query=new URLSearchParams(parameters);const body=await apiRequest(`/reports/${encodeURIComponent(reportId)}/run?${query}`);setResult(body.data);}catch(reason){setError(reason instanceof Error?reason.message:'Unable to generate report.');}finally{setBusy(false);}};return <><section className="metrics"><article className="metric teal metric-hover"><span>Total revenue</span><strong>{peso(data.totalRevenueMinor)}</strong><small>Completed sales</small></article><article className="metric blue metric-hover"><span>Total bookings</span><strong>{data.totalBookings}</strong><small>Confirmed and completed</small></article><article className="metric purple metric-hover"><span>Products</span><strong>{data.products}</strong><small>Active inventory</small></article><article className="metric orange metric-hover"><span>Total sales</span><strong>{data.totalSales}</strong><small>Completed transactions</small></article></section><PagePanel title="Report center"><div className="report-categories">{(['Sales','Inventory','Users'] as const).map(item=><button className={category===item?'active':''} onClick={()=>chooseCategory(item)} key={item}>{item}</button>)}</div><div className="report-workspace"><aside className="report-list">{available.map(item=><button className={reportId===item.id?'active':''} onClick={()=>chooseReport(item.id)} key={item.id}><strong>{item.title}</strong><span>{item.description}</span></button>)}</aside><section className="report-builder">{selected&&<><div className="report-builder-heading"><div><span>{selected.category} report</span><h2>{selected.title}</h2><p>{selected.description}</p></div><button className="secondary-button" onClick={()=>window.print()}>Print report</button></div><form className="report-parameters" onSubmit={run}>{selected.parameters.map(parameter=><label key={parameter.name}>{parameter.label}{parameter.type==='select'?<select value={parameters[parameter.name]??''} onChange={event=>setParameters(current=>({...current,[parameter.name]:event.target.value}))} required={parameter.required}>{parameter.options?.map(option=><option value={option.value} key={option.value}>{option.label}</option>)}</select>:<input type={parameter.type} value={parameters[parameter.name]??''} onChange={event=>setParameters(current=>({...current,[parameter.name]:event.target.value}))} required={parameter.required}/>}</label>)}<button className="primary-button" disabled={busy}>{busy?'Generating...':'Generate report'}</button></form></>}{error&&<div className="form-error">{error}</div>}{result?<div className="report-output"><div className="report-output-heading"><div><small>Rally Court report</small><h2>{result.definition.title}</h2><span>Generated {formatLongDate(new Date())}</span></div><RallyCourtLogo className="report-logo"/></div><div className="report-kpis">{result.summary.map(item=><article key={item.label}><span>{item.label}</span><strong>{item.value}</strong></article>)}</div><DataTable headers={result.columns} rows={result.rows}/></div>:<div className="report-placeholder"><BarChart3/><strong>Select parameters and generate a report</strong><span>The template and permitted parameters are supplied by the backend.</span></div>}</section></div></PagePanel></>;}
-function SettingsPage(){const [tab,setTab]=useState<'appearance'|'courts'|'promos'|'availability'|'holidays'>('appearance');const [manageCourts,setManageCourts]=useState(false);useEffect(()=>{apiRequest('/auth/me').then(body=>setManageCourts(body.user.roles.some((role:string)=>['Super Administrator','Administrator','Court Manager'].includes(role)))).catch(()=>setManageCourts(false));},[]);return <><div className="tabs"><button className={tab==='appearance'?'active':''} onClick={()=>setTab('appearance')}>Appearance</button>{manageCourts&&<><button className={tab==='courts'?'active':''} onClick={()=>setTab('courts')}>Courts</button><button className={tab==='promos'?'active':''} onClick={()=>setTab('promos')}>Promotions</button><button className={tab==='availability'?'active':''} onClick={()=>setTab('availability')}>Availability</button><button className={tab==='holidays'?'active':''} onClick={()=>setTab('holidays')}>Holidays & timezone</button></>}</div>{tab==='appearance'||!manageCourts?<PagePanel title="Theme & Background"><div className="settings-grid"><label>Primary color<input type="color" defaultValue="#11c99a"/></label><label>Accent color<input type="color" defaultValue="#387ff2"/></label><label>Background color<input type="color" defaultValue="#050b20"/></label></div></PagePanel>:tab==='courts'?<CourtsPage/>:tab==='promos'?<PromotionsSettings/>:tab==='availability'?<AvailabilitySettings/>:<HolidaySettings/>}</>}
-function CourtsPage(){const [open,setOpen]=useState(false);const [rows,setRows]=useState<string[][]>([]);const load=useCallback(()=>apiRequest('/courts').then(body=>setRows(body.data.map((item:any)=>[item.name,item.type,peso(item.baseRateMinor),item.status]))).catch(()=>setRows([])),[]);useEffect(()=>{void load();},[load]);return <><PagePanel title="Court Management" action="Add Court" onAction={()=>setOpen(true)}><DataTable headers={['Name','Type','Hourly Rate','Status']} rows={rows}/></PagePanel>{open&&<QuickCreateModal title="Add Court" fields={[{name:'name',label:'Court Name'},{name:'type',label:'Type',options:['BADMINTON','PICKLEBALL','TENNIS','BASKETBALL']},{name:'hourlyRate',label:'Hourly Rate',type:'number'},{name:'description',label:'Description'},{name:'location',label:'Location'},{name:'amenities',label:'Amenities (comma separated)'},{name:'imageUrl',label:'Court Image URL',type:'url'},{name:'status',label:'Status',options:['AVAILABLE','MAINTENANCE','INACTIVE']}]} onClose={()=>setOpen(false)} onSave={async values=>{await apiRequest('/courts',{method:'POST',body:JSON.stringify(values)});await load();setOpen(false);}}/>}</>}
-function UserManagementPage({onOpenProfile}:{onOpenProfile:(profile:ProfileData)=>void}) {
+const localDateTime = (value: string) => {
+  const date = new Date(value);
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000)
+    .toISOString()
+    .slice(0, 16);
+};
+function EditReservationModal({
+  reservation,
+  onClose,
+  onSaved,
+}: {
+  reservation: any;
+  onClose: () => void;
+  onSaved: () => Promise<void>;
+}) {
+  const [startsAt, setStartsAt] = useState(localDateTime(reservation.startsAt));
+  const [endsAt, setEndsAt] = useState(localDateTime(reservation.endsAt));
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      await apiRequest(`/reservations/${encodeURIComponent(reservation.id)}`, {
+        method: "PATCH",
+        body: JSON.stringify({ startsAt, endsAt }),
+      });
+      await onSaved();
+      onClose();
+    } catch (reason) {
+      setError(
+        reason instanceof Error
+          ? reason.message
+          : "Unable to update reservation.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="modal-backdrop">
+      <section className="quick-modal">
+        <button className="modal-close" onClick={onClose} aria-label="Close">
+          <X />
+        </button>
+        <h2>Edit reservation</h2>
+        <p>
+          {reservation.reference} · Keep the same duration so existing payments
+          remain unchanged.
+        </p>
+        <form onSubmit={submit}>
+          <label>
+            Start date & time
+            <input
+              type="datetime-local"
+              value={startsAt}
+              onChange={(event) => setStartsAt(event.target.value)}
+              required
+            />
+          </label>
+          <label>
+            End date & time
+            <input
+              type="datetime-local"
+              value={endsAt}
+              onChange={(event) => setEndsAt(event.target.value)}
+              required
+            />
+          </label>
+          {error && <div className="form-error">{error}</div>}
+          <div className="modal-actions">
+            <button
+              type="button"
+              className="secondary-button"
+              onClick={onClose}
+            >
+              Close
+            </button>
+            <button className="primary-button" disabled={busy}>
+              {busy ? "Saving..." : "Save changes"}
+            </button>
+          </div>
+        </form>
+      </section>
+    </div>
+  );
+}
+function ReservationsPage() {
+  const location = useLocation();
+  const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState<any | null>(null);
+  const [selectedDate, setSelectedDate] = useState<string>();
+  const [rows, setRows] = useState<CalendarReservation[]>([]);
+  const [calendarRows, setCalendarRows] = useState<CalendarReservation[]>([]);
+  const [holidays, setHolidays] = useState<CalendarHoliday[]>([]);
+  const [courts, setCourts] = useState<CourtData[]>([]);
+  const [profile, setProfile] = useState<ProfileData | null>(null);
+  const load = useCallback(
+    () =>
+      Promise.all([
+        apiRequest("/reservations"),
+        apiRequest("/reservations/calendar"),
+        apiRequest("/courts"),
+        apiRequest("/auth/me"),
+      ])
+        .then(([reservations, calendar, courtData, auth]) => {
+          setRows(reservations.data);
+          setCalendarRows(calendar.data);
+          setHolidays(calendar.holidays ?? []);
+          setCourts(courtData.data);
+          const u = auth.user;
+          setProfile({
+            id: u.id,
+            name: u.displayName,
+            email: u.email,
+            role: u.roles[0] ?? "Customer",
+            roles: u.roles,
+            status: "Active",
+          });
+        })
+        .catch(() => setRows([])),
+    [],
+  );
+  useEffect(() => {
+    void load();
+  }, [load]);
+  useEffect(() => {
+    const refresh = () => void load();
+    window.addEventListener("rallycourt:reservations-changed", refresh);
+    return () =>
+      window.removeEventListener("rallycourt:reservations-changed", refresh);
+  }, [load]);
+  useEffect(() => {
+    const reservationId = new URLSearchParams(location.search).get("reservation");
+    if (!reservationId || rows.length === 0) return;
+    window.requestAnimationFrame(() => {
+      document
+        .getElementById(`reservation-${reservationId}`)
+        ?.scrollIntoView({ behavior: "smooth", block: "center" });
+    });
+  }, [location.search, rows]);
+  const cancelReservation = async (item: any) => {
+    if (
+      !window.confirm(
+        `Cancel ${item.reference}? ${item.cancellationDeductionPercent}% of the paid amount will be deducted and the remainder credited to the customer account.`,
+      )
+    )
+      return;
+    try {
+      const result = await apiRequest(
+        `/reservations/${encodeURIComponent(item.id)}/cancel`,
+        { method: "POST" },
+      );
+      window.alert(
+        `Reservation cancelled. Account credit: ${peso(result.refund.creditMinor)}. Deduction: ${peso(result.refund.deductionMinor)}.`,
+      );
+      await load();
+    } catch (reason) {
+      window.alert(
+        reason instanceof Error
+          ? reason.message
+          : "Unable to cancel reservation.",
+      );
+    }
+  };
+  return (
+    <>
+      {profile?.roles?.includes("Customer") && <CustomerAccountPanel />}
+      <ReservationCalendar
+        reservations={calendarRows}
+        courts={courts}
+        holidays={holidays}
+        onChooseDate={(date) => {
+          setSelectedDate(date);
+          setOpen(true);
+        }}
+      />
+      <PagePanel
+        title="All Reservations"
+        action="New Reservation"
+        onAction={() => {
+          setSelectedDate(undefined);
+          setOpen(true);
+        }}
+      >
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Reference</th>
+                <th>Customer</th>
+                <th>Court</th>
+                <th>Add-ons</th>
+                <th>Date & Time</th>
+                <th>Amount</th>
+                <th>Payment</th>
+                <th>Status</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.length ? (
+                rows.map((item: any) => (
+                  <tr
+                    key={item.id}
+                    id={`reservation-${item.id}`}
+                    className={
+                      new URLSearchParams(location.search).get("reservation") ===
+                      item.id
+                        ? "notification-target"
+                        : undefined
+                    }
+                  >
+                    <td><button className="profile-link" onClick={() => item.canEdit && setEditing(item)}>{item.reference}</button></td>
+                    <td>{item.user.displayName}</td>
+                    <td>
+                      {item.courts?.length
+                        ? item.courts
+                            .map((line: any) => line.court.name)
+                            .join(", ")
+                        : item.court.name}
+                    </td>
+                    <td>
+                      {item.items?.length
+                        ? item.items
+                            .map(
+                              (line: any) =>
+                                `${line.quantity}x ${line.product.name}`,
+                            )
+                            .join(", ")
+                        : "None"}
+                    </td>
+                    <td>
+                      {formatLongDate(item.startsAt)} -{" "}
+                      {formatLongDate(item.endsAt)}
+                    </td>
+                    <td>{peso(item.totalMinor)}</td>
+                    <td>
+                      {item.fullyPaid
+                        ? "Fully paid"
+                        : `${peso(item.paidMinor)} paid · ${peso(item.balanceMinor)} due`}
+                    </td>
+                    <td>
+                      {item.displayStatus ?? item.status}
+                      {item.items?.length
+                        ? ` · ${item.items.length} add-on${item.items.length === 1 ? "" : "s"}`
+                        : ""}
+                    </td>
+                    <td><div className="reservation-actions">
+                      {item.canEdit && <button className="table-action" onClick={() => setEditing(item)}>Edit</button>}
+                      {item.canCancel && <button className="table-action danger" onClick={() => void cancelReservation(item)}>Cancel</button>}
+                      {!item.canEdit && !item.canCancel && (item.locked ? (
+                        <span className="reservation-locked">
+                          Consumed / locked
+                        </span>
+                      ) : item.status === "AWAITING_PAYMENT" ? (
+                        <button
+                          className="table-action"
+                          onClick={() =>
+                            void apiRequest(
+                              `/reservations/${encodeURIComponent(item.id)}/retry-payment`,
+                              { method: "POST" },
+                            )
+                          }
+                        >
+                          Continue deposit
+                        </button>
+                      ) : item.balanceMinor > 0 ? (
+                        <button
+                          className="table-action"
+                          onClick={() =>
+                            void apiRequest(
+                              `/reservations/${encodeURIComponent(item.id)}/pay-balance`,
+                              {
+                                method: "POST",
+                                body: JSON.stringify({
+                                  paymentMethod: "GCash",
+                                }),
+                              },
+                            )
+                          }
+                        >
+                          Pay balance {peso(item.balanceMinor)}
+                        </button>
+                      ) : (
+                        <button
+                          className="table-action"
+                          onClick={() =>
+                            window.open(
+                              `/api/v1/reservations/${item.id}/receipt`,
+                              "_blank",
+                            )
+                          }
+                        >
+                          Claim ticket
+                        </button>
+                      ))}
+                    </div></td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td colSpan={9} className="table-empty">
+                    No records found
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </PagePanel>
+      {open && profile && (
+        <ReservationModal
+          profile={profile!}
+          initialDate={selectedDate}
+          onClose={() => setOpen(false)}
+          onSaved={load}
+        />
+      )}
+      {editing && <EditReservationModal reservation={editing} onClose={() => setEditing(null)} onSaved={load} />}
+    </>
+  );
+}
+function CustomersPage({
+  onOpenProfile,
+}: {
+  onOpenProfile: (profile: ProfileData) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [customers, setCustomers] = useState<ProfileData[]>([]);
+  const load = useCallback(
+    () =>
+      apiRequest("/customers")
+        .then((body) =>
+          setCustomers(
+            body.data.map((item: ProfileData) => ({
+              ...item,
+              role: "Customer",
+            })),
+          ),
+        )
+        .catch(() => setCustomers([])),
+    [],
+  );
+  useEffect(() => {
+    void load();
+  }, [load]);
+  return (
+    <>
+      <PagePanel
+        title="Customer Profiles"
+        action="Add Customer"
+        onAction={() => setOpen(true)}
+      >
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Customer</th>
+                <th>Email</th>
+                <th>Phone</th>
+                <th>Classification</th>
+                <th>Reservations</th>
+                <th>Total Spent</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {customers.length ? (
+                customers.map((customer) => (
+                  <tr key={customer.id}>
+                    <td>
+                      <button
+                        className="profile-link"
+                        onClick={() => onOpenProfile(customer)}
+                      >
+                        <span className="mini-avatar">
+                          {customer.avatarUrl ? (
+                            <img src={customer.avatarUrl} alt="" />
+                          ) : (
+                            initials(customer.name)
+                          )}
+                        </span>
+                        <span>{customer.name}</span>
+                      </button>
+                    </td>
+                    <td>{customer.email}</td>
+                    <td>{customer.phone || "-"}</td>
+                    <td>{customer.classification}</td>
+                    <td>{customer.reservations ?? 0}</td>
+                    <td>{peso(customer.totalSpentMinor ?? 0)}</td>
+                    <td>{customer.status}</td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td className="table-empty" colSpan={7}>
+                    No records found
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </PagePanel>
+      {open && (
+        <QuickCreateModal
+          title="Add Customer"
+          fields={[
+            { name: "name", label: "Customer Name" },
+            { name: "email", label: "Email", type: "email" },
+            { name: "phone", label: "Phone", type: "tel" },
+          ]}
+          onClose={() => setOpen(false)}
+          onSave={async (values) => {
+            await apiRequest("/customers", {
+              method: "POST",
+              body: JSON.stringify(values),
+            });
+            await load();
+            setOpen(false);
+          }}
+        />
+      )}
+    </>
+  );
+}
+function ProductLabelModal({
+  product,
+  onClose,
+}: {
+  product: Product;
+  onClose: () => void;
+}) {
+  const qrValue = `rallycourt://product/${product.id}`;
+  return (
+    <div className="modal-backdrop">
+      <section className="product-label-modal">
+        <button className="modal-close" onClick={onClose} aria-label="Close">
+          <X />
+        </button>
+        {product.imageUrl && (
+          <img className="product-label-image" src={product.imageUrl} alt="" />
+        )}
+        <h2>{product.name}</h2>
+        <span>
+          {product.category} · {peso(product.priceMinor)}
+        </span>
+        <QRCode
+          value={qrValue}
+          size={180}
+          bgColor="#ffffff"
+          fgColor="#10182b"
+        />
+        <strong>{product.barcode}</strong>
+        <small>SKU: {product.sku}</small>
+        <div className="modal-actions">
+          <button className="secondary-button" onClick={onClose}>
+            Close
+          </button>
+          <button className="primary-button" onClick={() => window.print()}>
+            Print label
+          </button>
+        </div>
+      </section>
+    </div>
+  );
+}
+function InventoryPage() {
+  const [open, setOpen] = useState(false);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [label, setLabel] = useState<Product | null>(null);
+  const load = useCallback(
+    () =>
+      apiRequest("/products")
+        .then((body) => setProducts(body.data))
+        .catch(() => setProducts([])),
+    [],
+  );
+  useEffect(() => {
+    void load();
+  }, [load]);
+  return (
+    <>
+      <PagePanel
+        title="All Products"
+        action="New Product"
+        onAction={() => setOpen(true)}
+      >
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Product</th>
+                <th>Category</th>
+                <th>SKU</th>
+                <th>Barcode</th>
+                <th>Price</th>
+                <th>Stock</th>
+                <th>Status</th>
+                <th>Label</th>
+              </tr>
+            </thead>
+            <tbody>
+              {products.length ? (
+                products.map((item) => (
+                  <tr key={item.id}>
+                    <td>
+                      <div className="inventory-product">
+                        {item.imageUrl ? (
+                          <img src={item.imageUrl} alt="" />
+                        ) : (
+                          <span>
+                            <Package />
+                          </span>
+                        )}
+                        <strong>{item.name}</strong>
+                      </div>
+                    </td>
+                    <td>{item.category}</td>
+                    <td>{item.sku}</td>
+                    <td>{item.barcode || "-"}</td>
+                    <td>{peso(item.priceMinor)}</td>
+                    <td>{item.stockQuantity}</td>
+                    <td>{item.status}</td>
+                    <td>
+                      <button
+                        className="table-action"
+                        onClick={() => setLabel(item)}
+                      >
+                        QR label
+                      </button>
+                    </td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td className="table-empty" colSpan={8}>
+                    No records found
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </PagePanel>
+      {open && (
+        <QuickCreateModal
+          title="New Product"
+          fields={[
+            { name: "name", label: "Product Name" },
+            { name: "category", label: "Category" },
+            { name: "sku", label: "SKU" },
+            { name: "barcode", label: "Barcode" },
+            { name: "imageUrl", label: "Product Image URL", type: "url" },
+            { name: "description", label: "Description (optional)" },
+            { name: "price", label: "Price", type: "number" },
+            { name: "stock", label: "Stock Quantity", type: "number" },
+          ]}
+          onClose={() => setOpen(false)}
+          onSave={async (values) => {
+            const body = await apiRequest("/products", {
+              method: "POST",
+              body: JSON.stringify(values),
+            });
+            await load();
+            setOpen(false);
+            setLabel(body.data);
+          }}
+        />
+      )}
+      {label && (
+        <ProductLabelModal product={label} onClose={() => setLabel(null)} />
+      )}
+    </>
+  );
+}
+function SalesPage() {
+  const [open, setOpen] = useState(false);
+  const [sales, setSales] = useState<any[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
+  const load = useCallback(
+    () =>
+      Promise.all([apiRequest("/sales"), apiRequest("/products")])
+        .then(([history, inventory]) => {
+          setSales(history.data);
+          setProducts(
+            inventory.data.filter((item: Product) => item.status === "ACTIVE"),
+          );
+        })
+        .catch(() => {
+          setSales([]);
+          setProducts([]);
+        }),
+    [],
+  );
+  useEffect(() => {
+    void load();
+  }, [load]);
+  const retry = async (id: string) => {
+    await apiRequest(`/sales/${encodeURIComponent(id)}/retry-payment`, {
+      method: "POST",
+    });
+  };
+  return (
+    <>
+      <PagePanel
+        title="Sales History"
+        action="New Sale"
+        onAction={() => setOpen(true)}
+      >
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Invoice</th>
+                <th>Customer</th>
+                <th>Date</th>
+                <th>Items</th>
+                <th>Amount</th>
+                <th>Payment</th>
+                <th>Status</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {sales.length ? (
+                sales.map((item) => (
+                  <tr key={item.id}>
+                    <td>{item.invoiceNumber}</td>
+                    <td>
+                      {item.customer?.displayName ??
+                        item.customerName ??
+                        "Walk-in"}
+                    </td>
+                    <td>{formatLongDate(item.createdAt)}</td>
+                    <td>
+                      {item.items
+                        .map(
+                          (line: any) =>
+                            `${line.quantity}x ${line.product.name}`,
+                        )
+                        .join(", ")}
+                    </td>
+                    <td>{peso(item.totalMinor)}</td>
+                    <td>{item.paymentMethod}</td>
+                    <td>{item.status}</td>
+                    <td>
+                      {["PENDING_PAYMENT", "PAYMENT_FAILED"].includes(
+                        item.status,
+                      ) ? (
+                        <button
+                          className="table-action"
+                          onClick={() => void retry(item.id)}
+                        >
+                          Continue payment
+                        </button>
+                      ) : item.status === "COMPLETED" ? (
+                        <button
+                          className="table-action"
+                          onClick={() =>
+                            window.open(
+                              `/api/v1/sales/${item.id}/receipt`,
+                              "_blank",
+                            )
+                          }
+                        >
+                          Receipt
+                        </button>
+                      ) : (
+                        "-"
+                      )}
+                    </td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td className="table-empty" colSpan={8}>
+                    No records found
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </PagePanel>
+      {open && (
+        <SaleModal
+          products={products}
+          onClose={() => setOpen(false)}
+          onSave={async (values) => {
+            await apiRequest("/sales", {
+              method: "POST",
+              body: JSON.stringify(values),
+            });
+            await load();
+            setOpen(false);
+          }}
+        />
+      )}
+    </>
+  );
+}
+function CustomerAccountPanel() {
+  const [account, setAccount] = useState<any>(null);
+  useEffect(() => {
+    apiRequest("/customer-account")
+      .then((body) => setAccount(body.data))
+      .catch(() => undefined);
+  }, []);
+  if (!account) return null;
+  return (
+    <PagePanel title="My account credit & refunds">
+      <section className="customer-credit-summary">
+        <div>
+          <span>Available account credit</span>
+          <strong>{peso(account.creditBalanceMinor)}</strong>
+          <small>
+            Usable for your next walk-in purchase or court reservation.
+          </small>
+        </div>
+        <div>
+          <span>Upcoming reservations</span>
+          <strong>{account.upcoming.length}</strong>
+          <small>Full details are also shown in notifications.</small>
+        </div>
+      </section>
+      <div className="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Credited on</th>
+              <th>Reason</th>
+              <th>Amount</th>
+            </tr>
+          </thead>
+          <tbody>
+            {account.refunds.length ? (
+              account.refunds.map((item: any) => (
+                <tr key={item.id}>
+                  <td>{formatLongDate(item.createdAt)}</td>
+                  <td>{item.description}</td>
+                  <td>{peso(item.amountMinor)}</td>
+                </tr>
+              ))
+            ) : (
+              <tr>
+                <td colSpan={3} className="table-empty">
+                  No refunded unconsumed reservations or products.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </PagePanel>
+  );
+}
+function PointsPage() {
+  const [customers, setCustomers] = useState<any[]>([]);
+  const [cards, setCards] = useState(false);
+  useEffect(() => {
+    apiRequest("/points")
+      .then((body) => setCustomers(body.data))
+      .catch(() => setCustomers([]));
+  }, []);
+  return (
+    <PagePanel title="Customer loyalty ranking">
+      <div className="points-toolbar">
+        <span>{customers.length} customers · highest points first</span>
+        <button
+          className="secondary-button"
+          onClick={() => setCards((value) => !value)}
+        >
+          {cards ? "Show grid" : "Show KPI cards"}
+        </button>
+      </div>
+      {cards ? (
+        <div className="points-cards">
+          {customers.map((customer, index) => (
+            <article key={customer.id}>
+              <span>#{index + 1}</span>
+              <div className="mini-avatar">
+                {customer.profile?.avatarUrl ? (
+                  <img src={customer.profile.avatarUrl} alt="" />
+                ) : (
+                  initials(customer.displayName)
+                )}
+              </div>
+              <h3>{customer.displayName}</h3>
+              <small>{customer.email}</small>
+              <strong>{customer.loyaltyPoints} points</strong>
+              <em>{peso(customer.creditBalanceMinor)} credit</em>
+            </article>
+          ))}
+        </div>
+      ) : (
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Rank</th>
+                <th>Customer</th>
+                <th>Email</th>
+                <th>Points</th>
+                <th>Account credit</th>
+                <th>Latest activity</th>
+              </tr>
+            </thead>
+            <tbody>
+              {customers.map((customer, index) => (
+                <tr key={customer.id}>
+                  <td>#{index + 1}</td>
+                  <td>{customer.displayName}</td>
+                  <td>{customer.email}</td>
+                  <td>
+                    <strong>{customer.loyaltyPoints}</strong>
+                  </td>
+                  <td>{peso(customer.creditBalanceMinor)}</td>
+                  <td>
+                    {customer.pointTransactions[0]
+                      ? `${customer.pointTransactions[0].description} (+${customer.pointTransactions[0].points})`
+                      : "No points yet"}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </PagePanel>
+  );
+}
+function ReportsPage() {
+  const [data, setData] = useState({
+    totalRevenueMinor: 0,
+    totalBookings: 0,
+    products: 0,
+    totalSales: 0,
+  });
+  const [catalog, setCatalog] = useState<ReportDefinition[]>([]);
+  const [category, setCategory] = useState<"Sales" | "Inventory" | "Users">(
+    "Sales",
+  );
+  const [reportId, setReportId] = useState("");
+  const [parameters, setParameters] = useState<Record<string, string>>({});
+  const [result, setResult] = useState<ReportResult | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    Promise.all([
+      apiRequest("/reports/summary"),
+      apiRequest("/reports/catalog"),
+    ])
+      .then(([summary, reports]) => {
+        setData(summary.data);
+        setCatalog(reports.data);
+        const first = reports.data[0] as ReportDefinition | undefined;
+        if (first) {
+          setReportId(first.id);
+          setParameters(
+            Object.fromEntries(
+              first.parameters.map((parameter) => [
+                parameter.name,
+                parameter.defaultValue ?? "",
+              ]),
+            ),
+          );
+        }
+      })
+      .catch((reason) =>
+        setError(
+          reason instanceof Error ? reason.message : "Unable to load reports.",
+        ),
+      );
+  }, []);
+  const available = catalog.filter((item) => item.category === category);
+  const selected = catalog.find((item) => item.id === reportId);
+  const chooseCategory = (value: "Sales" | "Inventory" | "Users") => {
+    setCategory(value);
+    const first = catalog.find((item) => item.category === value);
+    if (first) {
+      setReportId(first.id);
+      setParameters(
+        Object.fromEntries(
+          first.parameters.map((parameter) => [
+            parameter.name,
+            parameter.defaultValue ?? "",
+          ]),
+        ),
+      );
+      setResult(null);
+    }
+  };
+  const chooseReport = (id: string) => {
+    setReportId(id);
+    const definition = catalog.find((item) => item.id === id);
+    if (definition)
+      setParameters(
+        Object.fromEntries(
+          definition.parameters.map((parameter) => [
+            parameter.name,
+            parameter.defaultValue ?? "",
+          ]),
+        ),
+      );
+    setResult(null);
+  };
+  const run = async (event: FormEvent) => {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      const query = new URLSearchParams(parameters);
+      const body = await apiRequest(
+        `/reports/${encodeURIComponent(reportId)}/run?${query}`,
+      );
+      setResult(body.data);
+    } catch (reason) {
+      setError(
+        reason instanceof Error ? reason.message : "Unable to generate report.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      <section className="metrics">
+        <article className="metric teal metric-hover">
+          <span>Total revenue</span>
+          <strong>{peso(data.totalRevenueMinor)}</strong>
+          <small>Completed sales</small>
+        </article>
+        <article className="metric blue metric-hover">
+          <span>Total bookings</span>
+          <strong>{data.totalBookings}</strong>
+          <small>Confirmed and completed</small>
+        </article>
+        <article className="metric purple metric-hover">
+          <span>Products</span>
+          <strong>{data.products}</strong>
+          <small>Active inventory</small>
+        </article>
+        <article className="metric orange metric-hover">
+          <span>Total sales</span>
+          <strong>{data.totalSales}</strong>
+          <small>Completed transactions</small>
+        </article>
+      </section>
+      <PagePanel title="Report center">
+        <div className="report-categories">
+          {(["Sales", "Inventory", "Users"] as const).map((item) => (
+            <button
+              className={category === item ? "active" : ""}
+              onClick={() => chooseCategory(item)}
+              key={item}
+            >
+              {item}
+            </button>
+          ))}
+        </div>
+        <div className="report-workspace">
+          <aside className="report-list">
+            {available.map((item) => (
+              <button
+                className={reportId === item.id ? "active" : ""}
+                onClick={() => chooseReport(item.id)}
+                key={item.id}
+              >
+                <strong>{item.title}</strong>
+                <span>{item.description}</span>
+              </button>
+            ))}
+          </aside>
+          <section className="report-builder">
+            {selected && (
+              <>
+                <div className="report-builder-heading">
+                  <div>
+                    <span>{selected.category} report</span>
+                    <h2>{selected.title}</h2>
+                    <p>{selected.description}</p>
+                  </div>
+                  <button
+                    className="secondary-button"
+                    onClick={() => window.print()}
+                  >
+                    Print report
+                  </button>
+                </div>
+                <form className="report-parameters" onSubmit={run}>
+                  {selected.parameters.map((parameter) => (
+                    <label key={parameter.name}>
+                      {parameter.label}
+                      {parameter.type === "select" ? (
+                        <select
+                          value={parameters[parameter.name] ?? ""}
+                          onChange={(event) =>
+                            setParameters((current) => ({
+                              ...current,
+                              [parameter.name]: event.target.value,
+                            }))
+                          }
+                          required={parameter.required}
+                        >
+                          {parameter.options?.map((option) => (
+                            <option value={option.value} key={option.value}>
+                              {option.label}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <input
+                          type={parameter.type}
+                          value={parameters[parameter.name] ?? ""}
+                          onChange={(event) =>
+                            setParameters((current) => ({
+                              ...current,
+                              [parameter.name]: event.target.value,
+                            }))
+                          }
+                          required={parameter.required}
+                        />
+                      )}
+                    </label>
+                  ))}
+                  <button className="primary-button" disabled={busy}>
+                    {busy ? "Generating..." : "Generate report"}
+                  </button>
+                </form>
+              </>
+            )}
+            {error && <div className="form-error">{error}</div>}
+            {result ? (
+              <div className="report-output">
+                <div className="report-output-heading">
+                  <div>
+                    <small>Rally Court report</small>
+                    <h2>{result.definition.title}</h2>
+                    <span>Generated {formatLongDate(new Date())}</span>
+                  </div>
+                  <RallyCourtLogo className="report-logo" />
+                </div>
+                <div className="report-kpis">
+                  {result.summary.map((item) => (
+                    <article key={item.label}>
+                      <span>{item.label}</span>
+                      <strong>{item.value}</strong>
+                    </article>
+                  ))}
+                </div>
+                <DataTable headers={result.columns} rows={result.rows} />
+              </div>
+            ) : (
+              <div className="report-placeholder">
+                <BarChart3 />
+                <strong>Select parameters and generate a report</strong>
+                <span>
+                  The template and permitted parameters are supplied by the
+                  backend.
+                </span>
+              </div>
+            )}
+          </section>
+        </div>
+      </PagePanel>
+    </>
+  );
+}
+function ReservationPolicySettings(){const [percent,setPercent]=useState(5);const [cutoff,setCutoff]=useState(60);const [message,setMessage]=useState('');useEffect(()=>{apiRequest('/reservation-policy').then(body=>{setPercent(body.data.cancellationDeductionPercent);setCutoff(body.data.reservationChangeCutoffMinutes);}).catch(()=>setMessage('Unable to load reservation policy.'));},[]);const save=async(event:FormEvent)=>{event.preventDefault();setMessage('');try{await apiRequest('/reservation-policy',{method:'PATCH',body:JSON.stringify({cancellationDeductionPercent:percent,reservationChangeCutoffMinutes:cutoff})});setMessage('Reservation policy saved.');}catch(reason){setMessage(reason instanceof Error?reason.message:'Unable to save policy.');}};return <PagePanel title="Reservation changes & cancellation"><form className="settings-grid" onSubmit={save}><label>Customer change/cancel cutoff (minutes)<input type="number" min="1" max="1440" value={cutoff} onChange={event=>setCutoff(Number(event.target.value))}/></label><label>Cancellation deduction (%)<input type="number" min="0" max="100" value={percent} onChange={event=>setPercent(Number(event.target.value))}/></label><div><p>The remaining paid amount becomes reusable customer account credit. Financial history is retained; reservations are cancelled, not deleted.</p><button className="primary-button">Save reservation policy</button>{message&&<div className="form-status">{message}</div>}</div></form></PagePanel>}
+function SettingsPage() {
+  const [tab, setTab] = useState<
+    "appearance" | "courts" | "promos" | "availability" | "holidays" | "reservation-policy"
+  >("appearance");
+  const [manageCourts, setManageCourts] = useState(false);
+  useEffect(() => {
+    apiRequest("/auth/me")
+      .then((body) =>
+        setManageCourts(
+          body.user.roles.some((role: string) =>
+            ["Super Administrator", "Administrator", "Court Manager"].includes(
+              role,
+            ),
+          ),
+        ),
+      )
+      .catch(() => setManageCourts(false));
+  }, []);
+  return (
+    <>
+      <div className="tabs">
+        <button
+          className={tab === "appearance" ? "active" : ""}
+          onClick={() => setTab("appearance")}
+        >
+          Appearance
+        </button>
+        {manageCourts && (
+          <>
+            <button
+              className={tab === "courts" ? "active" : ""}
+              onClick={() => setTab("courts")}
+            >
+              Courts
+            </button>
+            <button
+              className={tab === "promos" ? "active" : ""}
+              onClick={() => setTab("promos")}
+            >
+              Promotions
+            </button>
+            <button
+              className={tab === "availability" ? "active" : ""}
+              onClick={() => setTab("availability")}
+            >
+              Availability
+            </button>
+            <button
+              className={tab === "holidays" ? "active" : ""}
+              onClick={() => setTab("holidays")}
+            >
+              Holidays & timezone
+            </button>
+            <button className={tab === "reservation-policy" ? "active" : ""} onClick={() => setTab("reservation-policy")}>Reservation policy</button>
+          </>
+        )}
+      </div>
+      {tab === "appearance" || !manageCourts ? (
+        <PagePanel title="Theme & Background">
+          <div className="settings-grid">
+            <label>
+              Primary color
+              <input type="color" defaultValue="#11c99a" />
+            </label>
+            <label>
+              Accent color
+              <input type="color" defaultValue="#387ff2" />
+            </label>
+            <label>
+              Background color
+              <input type="color" defaultValue="#050b20" />
+            </label>
+          </div>
+        </PagePanel>
+      ) : tab === "courts" ? (
+        <CourtsPage />
+      ) : tab === "promos" ? (
+        <PromotionsSettings />
+      ) : tab === "availability" ? (
+        <AvailabilitySettings />
+      ) : tab === "reservation-policy" ? (
+        <ReservationPolicySettings />
+      ) : (
+        <HolidaySettings />
+      )}
+    </>
+  );
+}
+function CourtsPage() {
+  const [open, setOpen] = useState(false);
+  const [rows, setRows] = useState<string[][]>([]);
+  const load = useCallback(
+    () =>
+      apiRequest("/courts")
+        .then((body) =>
+          setRows(
+            body.data.map((item: any) => [
+              item.name,
+              item.type,
+              peso(item.baseRateMinor),
+              item.status,
+            ]),
+          ),
+        )
+        .catch(() => setRows([])),
+    [],
+  );
+  useEffect(() => {
+    void load();
+  }, [load]);
+  return (
+    <>
+      <PagePanel
+        title="Court Management"
+        action="Add Court"
+        onAction={() => setOpen(true)}
+      >
+        <DataTable
+          headers={["Name", "Type", "Hourly Rate", "Status"]}
+          rows={rows}
+        />
+      </PagePanel>
+      {open && (
+        <QuickCreateModal
+          title="Add Court"
+          fields={[
+            { name: "name", label: "Court Name" },
+            {
+              name: "type",
+              label: "Type",
+              options: ["BADMINTON", "PICKLEBALL", "TENNIS", "BASKETBALL"],
+            },
+            { name: "hourlyRate", label: "Hourly Rate", type: "number" },
+            { name: "description", label: "Description" },
+            { name: "location", label: "Location" },
+            { name: "amenities", label: "Amenities (comma separated)" },
+            { name: "imageUrl", label: "Court Image URL", type: "url" },
+            {
+              name: "status",
+              label: "Status",
+              options: ["AVAILABLE", "MAINTENANCE", "INACTIVE"],
+            },
+          ]}
+          onClose={() => setOpen(false)}
+          onSave={async (values) => {
+            await apiRequest("/courts", {
+              method: "POST",
+              body: JSON.stringify(values),
+            });
+            await load();
+            setOpen(false);
+          }}
+        />
+      )}
+    </>
+  );
+}
+function UserManagementPage({
+  onOpenProfile,
+}: {
+  onOpenProfile: (profile: ProfileData) => void;
+}) {
   const [invite, setInvite] = useState(false);
   const [users, setUsers] = useState<UserRow[]>([]);
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState("");
   const [editing, setEditing] = useState<UserRow | null>(null);
   const load = useCallback(async () => {
     try {
-      const body = await apiRequest('/users');
-      setUsers(body.data.map((item: ProfileData) => ({
-        ...item,
-        role: item.roles?.[0] ?? 'Customer',
-        roles: (item.roles?.filter(role => SYSTEM_ROLES.includes(role as Role)) ?? ['Customer']) as Role[],
-        status: item.status === 'SUSPENDED' ? 'SUSPENDED' : 'ACTIVE'
-      })));
+      const body = await apiRequest("/users");
+      setUsers(
+        body.data.map((item: ProfileData) => ({
+          ...item,
+          role: item.roles?.[0] ?? "Customer",
+          roles: (item.roles?.filter((role) =>
+            SYSTEM_ROLES.includes(role as Role),
+          ) ?? ["Customer"]) as Role[],
+          status: item.status === "SUSPENDED" ? "SUSPENDED" : "ACTIVE",
+        })),
+      );
     } catch {
       setUsers([]);
     }
   }, []);
-  useEffect(() => { void load(); }, [load]);
-  const normalizedQuery=query.trim().toLowerCase();
-  const filtered=users.filter(user=>!normalizedQuery||[user.name,user.email,user.status,...user.roles].some(value=>value.toLowerCase().includes(normalizedQuery)));
-  return <>
-    <PagePanel title="Users & Roles" action="Invite User" onAction={() => setInvite(true)}>
-      <div className="user-toolbar"><label>Search users<input type="search" value={query} onChange={event=>setQuery(event.target.value)} placeholder="Name, email, role, or status"/></label><span>{filtered.length} of {users.length} users</span></div>
-      <div className="table-wrap"><table><thead><tr><th>User</th><th>Email</th><th>User roles</th><th>Status</th><th>Access</th></tr></thead><tbody>
-        {filtered.map(user => <tr key={user.id}><td><button className="profile-link" onClick={()=>onOpenProfile(user)}><span className="mini-avatar">{user.avatarUrl?<img src={user.avatarUrl} alt=""/>:initials(user.name)}</span><span>{user.name}</span></button></td><td>{user.email}</td><td><RoleBadges roles={user.roles} fallback={user.role}/></td><td><span className={`status ${user.status.toLowerCase()}`}>{user.status==='ACTIVE'?'Active':'Suspended'}</span></td><td><button className="table-action" onClick={()=>setEditing(user)}>Manage roles</button></td></tr>)}
-        {!filtered.length&&<tr><td className="table-empty" colSpan={5}>No users match your search.</td></tr>}
-      </tbody></table></div>
-    </PagePanel>
-    {invite && <QuickCreateModal title="Invite User" fields={[{ name: 'name', label: 'Name' }, { name: 'email', label: 'Email', type: 'email' }, { name: 'role', label: 'Role', options: SYSTEM_ROLES }]} onClose={() => setInvite(false)} onSave={async values => { const body=await apiRequest('/users/invitations', { method: 'POST', body: JSON.stringify(values) });window.alert(`${body.message}${body.developmentInvitationUrl?`\n\nDevelopment link:\n${body.developmentInvitationUrl}`:''}`);await load(); setInvite(false); }} />}
-    {editing&&<RoleAccessModal user={editing} onClose={()=>setEditing(null)} onSave={async(roles,status)=>{await apiRequest(`/users/${encodeURIComponent(editing.id)}/access`,{method:'PATCH',body:JSON.stringify({roles,status})});await load();setEditing(null);}}/>}
-  </>;
+  useEffect(() => {
+    void load();
+  }, [load]);
+  const normalizedQuery = query.trim().toLowerCase();
+  const filtered = users.filter(
+    (user) =>
+      !normalizedQuery ||
+      [user.name, user.email, user.status, ...user.roles].some((value) =>
+        value.toLowerCase().includes(normalizedQuery),
+      ),
+  );
+  return (
+    <>
+      <PagePanel
+        title="Users & Roles"
+        action="Invite User"
+        onAction={() => setInvite(true)}
+      >
+        <div className="user-toolbar">
+          <label>
+            Search users
+            <input
+              type="search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Name, email, role, or status"
+            />
+          </label>
+          <span>
+            {filtered.length} of {users.length} users
+          </span>
+        </div>
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>User</th>
+                <th>Email</th>
+                <th>User roles</th>
+                <th>Status</th>
+                <th>Access</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filtered.map((user) => (
+                <tr key={user.id}>
+                  <td>
+                    <button
+                      className="profile-link"
+                      onClick={() => onOpenProfile(user)}
+                    >
+                      <span className="mini-avatar">
+                        {user.avatarUrl ? (
+                          <img src={user.avatarUrl} alt="" />
+                        ) : (
+                          initials(user.name)
+                        )}
+                      </span>
+                      <span>{user.name}</span>
+                    </button>
+                  </td>
+                  <td>{user.email}</td>
+                  <td>
+                    <RoleBadges roles={user.roles} fallback={user.role} />
+                  </td>
+                  <td>
+                    <span className={`status ${user.status.toLowerCase()}`}>
+                      {user.status === "ACTIVE" ? "Active" : "Suspended"}
+                    </span>
+                  </td>
+                  <td>
+                    <button
+                      className="table-action"
+                      onClick={() => setEditing(user)}
+                    >
+                      Manage roles
+                    </button>
+                  </td>
+                </tr>
+              ))}
+              {!filtered.length && (
+                <tr>
+                  <td className="table-empty" colSpan={5}>
+                    No users match your search.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </PagePanel>
+      {invite && (
+        <QuickCreateModal
+          title="Invite User"
+          fields={[
+            { name: "name", label: "Name" },
+            { name: "email", label: "Email", type: "email" },
+            { name: "role", label: "Role", options: SYSTEM_ROLES },
+          ]}
+          onClose={() => setInvite(false)}
+          onSave={async (values) => {
+            const body = await apiRequest("/users/invitations", {
+              method: "POST",
+              body: JSON.stringify(values),
+            });
+            window.alert(
+              `${body.message}${body.developmentInvitationUrl ? `\n\nDevelopment link:\n${body.developmentInvitationUrl}` : ""}`,
+            );
+            await load();
+            setInvite(false);
+          }}
+        />
+      )}
+      {editing && (
+        <RoleAccessModal
+          user={editing}
+          onClose={() => setEditing(null)}
+          onSave={async (roles, status) => {
+            await apiRequest(
+              `/users/${encodeURIComponent(editing.id)}/access`,
+              { method: "PATCH", body: JSON.stringify({ roles, status }) },
+            );
+            await load();
+            setEditing(null);
+          }}
+        />
+      )}
+    </>
+  );
 }
-function RoleAccessModal({user,onClose,onSave}:{user:UserRow;onClose:()=>void;onSave:(roles:Role[],status:'ACTIVE'|'SUSPENDED')=>Promise<void>}){
-  const [selected,setSelected]=useState<Role[]>(user.roles);const [status,setStatus]=useState<'ACTIVE'|'SUSPENDED'>(user.status);const [busy,setBusy]=useState(false);const [error,setError]=useState('');
-  const toggle=(role:Role)=>setSelected(current=>current.includes(role)?current.filter(item=>item!==role):[...current,role]);
-  const submit=async(event:FormEvent)=>{event.preventDefault();if(!selected.length){setError('Select at least one role.');return;}setBusy(true);setError('');try{await onSave(selected,status);}catch(reason){setError(reason instanceof Error?reason.message:'Unable to update user access.');setBusy(false);}};
-  return <div className="modal-backdrop"><section className="timeout-modal role-modal" role="dialog" aria-modal="true" aria-label={`Manage access for ${user.name}`}><button className="modal-close" onClick={onClose} aria-label="Close"><X/></button><h2>Manage user access</h2><p>{user.name}<br/><small>{user.email}</small></p><form onSubmit={submit}><fieldset><legend>User roles</legend>{SYSTEM_ROLES.map(role=><label className="role-checkbox" key={role}><input type="checkbox" checked={selected.includes(role)} onChange={()=>toggle(role)}/><span><strong>{role}</strong><small>{role==='Customer'?'Reservations, purchases, own profile, and personal theme settings.':'Staff access based on assigned operational responsibilities.'}</small></span></label>)}</fieldset><label>Account status<select value={status} onChange={event=>setStatus(event.target.value as 'ACTIVE'|'SUSPENDED')}><option value="ACTIVE">Active</option><option value="SUSPENDED">Suspended</option></select></label>{error&&<div className="form-error">{error}</div>}<div className="modal-actions"><button type="button" className="secondary-button" onClick={onClose}>Cancel</button><button className="primary-button" disabled={busy}>{busy?'Saving...':'Save access'}</button></div></form></section></div>;
+function RoleAccessModal({
+  user,
+  onClose,
+  onSave,
+}: {
+  user: UserRow;
+  onClose: () => void;
+  onSave: (roles: Role[], status: "ACTIVE" | "SUSPENDED") => Promise<void>;
+}) {
+  const [selected, setSelected] = useState<Role[]>(user.roles);
+  const [status, setStatus] = useState<"ACTIVE" | "SUSPENDED">(user.status);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const toggle = (role: Role) =>
+    setSelected((current) =>
+      current.includes(role)
+        ? current.filter((item) => item !== role)
+        : [...current, role],
+    );
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!selected.length) {
+      setError("Select at least one role.");
+      return;
+    }
+    setBusy(true);
+    setError("");
+    try {
+      await onSave(selected, status);
+    } catch (reason) {
+      setError(
+        reason instanceof Error
+          ? reason.message
+          : "Unable to update user access.",
+      );
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="modal-backdrop">
+      <section
+        className="timeout-modal role-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-label={`Manage access for ${user.name}`}
+      >
+        <button className="modal-close" onClick={onClose} aria-label="Close">
+          <X />
+        </button>
+        <h2>Manage user access</h2>
+        <p>
+          {user.name}
+          <br />
+          <small>{user.email}</small>
+        </p>
+        <form onSubmit={submit}>
+          <fieldset>
+            <legend>User roles</legend>
+            {SYSTEM_ROLES.map((role) => (
+              <label className="role-checkbox" key={role}>
+                <input
+                  type="checkbox"
+                  checked={selected.includes(role)}
+                  onChange={() => toggle(role)}
+                />
+                <span>
+                  <strong>{role}</strong>
+                  <small>
+                    {role === "Customer"
+                      ? "Reservations, purchases, own profile, and personal theme settings."
+                      : "Staff access based on assigned operational responsibilities."}
+                  </small>
+                </span>
+              </label>
+            ))}
+          </fieldset>
+          <label>
+            Account status
+            <select
+              value={status}
+              onChange={(event) =>
+                setStatus(event.target.value as "ACTIVE" | "SUSPENDED")
+              }
+            >
+              <option value="ACTIVE">Active</option>
+              <option value="SUSPENDED">Suspended</option>
+            </select>
+          </label>
+          {error && <div className="form-error">{error}</div>}
+          <div className="modal-actions">
+            <button
+              type="button"
+              className="secondary-button"
+              onClick={onClose}
+            >
+              Cancel
+            </button>
+            <button className="primary-button" disabled={busy}>
+              {busy ? "Saving..." : "Save access"}
+            </button>
+          </div>
+        </form>
+      </section>
+    </div>
+  );
 }
-const initials=(name:string)=>name.split(/\s+/).filter(Boolean).slice(0,2).map(part=>part[0]?.toUpperCase()).join('')||'RC';
-function RoleBadges({roles,fallback,compact=false}:{roles?:string[];fallback?:string;compact?:boolean}){const values=Array.from(new Set((roles?.length?roles:fallback?[fallback]:[]).filter(Boolean)));if(!values.length)return null;return <div className={compact?'role-badges role-badges-compact':'role-badges'} aria-label={`User roles: ${values.join(', ')}`}>{values.map(role=><span key={role} className={`role-badge role-${role.toLowerCase().replace(/[^a-z0-9]+/g,'-')}`}>{role}</span>)}</div>}
-const prepareProfilePhoto=(file:File)=>new Promise<string>((resolve,reject)=>{if(!['image/jpeg','image/png','image/webp'].includes(file.type)){reject(new Error('Choose a JPEG, PNG, or WebP image.'));return;}if(file.size>5*1024*1024){reject(new Error('Use a profile image no larger than 5 MB.'));return;}const objectUrl=URL.createObjectURL(file);const image=new Image();image.onload=()=>{const scale=Math.min(1,1024/Math.max(image.naturalWidth,image.naturalHeight));const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(image.naturalWidth*scale));canvas.height=Math.max(1,Math.round(image.naturalHeight*scale));const context=canvas.getContext('2d');if(!context){URL.revokeObjectURL(objectUrl);reject(new Error('Your browser could not prepare this image.'));return;}context.drawImage(image,0,0,canvas.width,canvas.height);URL.revokeObjectURL(objectUrl);resolve(canvas.toDataURL('image/webp',.82));};image.onerror=()=>{URL.revokeObjectURL(objectUrl);reject(new Error('The selected file is not a valid image.'));};image.src=objectUrl;});
-function ProfileModal({profile,onClose,onUpdated}:{profile:ProfileData;onClose:()=>void;onUpdated?:(profile:ProfileData)=>void}){
-  const [editing,setEditing]=useState(false);const [mine,setMine]=useState(false);const [current,setCurrent]=useState(profile);const [error,setError]=useState('');const qrValue=`${window.location.origin}/profile/${profile.id}`;
-  useEffect(()=>{apiRequest('/auth/me').then(body=>setMine(body.user.id===profile.id)).catch(()=>undefined);},[profile.id]);
-  const save=async(event:FormEvent<HTMLFormElement>)=>{event.preventDefault();setError('');const form=new FormData(event.currentTarget);try{const body=await apiRequest('/profile',{method:'PATCH',body:JSON.stringify({displayName:form.get('displayName'),phone:form.get('phone'),address:form.get('address'),bio:form.get('bio'),birthDate:form.get('birthDate'),avatarUrl:current.avatarUrl??''})});const updated={...current,...body.data};setCurrent(updated);onUpdated?.(updated);setEditing(false);}catch(reason){setError(reason instanceof Error?reason.message:'Unable to update profile.');}};
-  const choosePhoto=async(event:React.ChangeEvent<HTMLInputElement>)=>{const file=event.target.files?.[0];if(!file)return;setError('');try{const avatarUrl=await prepareProfilePhoto(file);setCurrent(value=>({...value,avatarUrl}));}catch(reason){setError(reason instanceof Error?reason.message:'Unable to prepare this image.');event.target.value='';}};
-  return <div className="modal-backdrop"><section className="profile-modal" role="dialog" aria-modal="true" aria-label={`${current.name} profile`}><button type="button" className="modal-close" onClick={onClose} aria-label="Close"><X/></button><div className="profile-hero">{current.avatarUrl?<img className="profile-avatar profile-photo" src={current.avatarUrl} alt=""/>:<div className="profile-avatar">{initials(current.name)}</div>}<div><span className="profile-eyebrow">Rally Court Profile</span><h2>{current.name}</h2><p>{current.email}</p><div className="profile-badges"><RoleBadges roles={current.roles} fallback={current.role}/><span className={`status ${current.status.toLowerCase()}`}>{current.status==='ACTIVE'?'Active':current.status}</span></div>{mine&&!editing&&<button className="profile-edit-button" onClick={()=>setEditing(true)}>Edit my profile</button>}</div><div className="qr-card"><QRCode value={qrValue} size={116} bgColor="#ffffff" fgColor="#10182b"/><small>Scan profile ID</small></div></div>{editing?<form className="profile-form" onSubmit={save}><label>Profile photo<input type="file" accept="image/png,image/jpeg,image/webp" onChange={choosePhoto}/></label><label>Full name<input name="displayName" defaultValue={current.name} required/></label><label>Phone<input name="phone" defaultValue={current.phone}/></label><label>Birth date<input name="birthDate" type="date" defaultValue={current.birthDate?.slice(0,10)}/></label><label className="wide">Address<input name="address" defaultValue={current.address}/></label><label className="wide">About me<textarea name="bio" defaultValue={current.bio}/></label>{error&&<div className="form-error wide">{error}</div>}<div className="modal-actions wide"><button type="button" className="secondary-button" onClick={()=>setEditing(false)}>Cancel</button><button className="primary-button">Save profile</button></div></form>:<div className="profile-details"><article><span>Phone</span><strong>{current.phone||'Not provided'}</strong></article><article><span>Classification</span><strong>{current.classification||'User'}</strong></article><article><span>Reservations</span><strong>{current.reservations??0}</strong></article><article><span>Total spent</span><strong>{peso(current.totalSpentMinor??0)}</strong></article><article><span>Member since</span><strong>{current.joinedAt?formatLongDate(current.joinedAt):'Rally Court member'}</strong></article><article><span>Profile ID</span><strong className="profile-id">{current.id}</strong></article>{current.address&&<article><span>Address</span><strong>{current.address}</strong></article>}{current.bio&&<article><span>About</span><strong>{current.bio}</strong></article>}</div>}</section></div>;
+const initials = (name: string) =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase())
+    .join("") || "RC";
+function RoleBadges({
+  roles,
+  fallback,
+  compact = false,
+}: {
+  roles?: string[];
+  fallback?: string;
+  compact?: boolean;
+}) {
+  const values = Array.from(
+    new Set(
+      (roles?.length ? roles : fallback ? [fallback] : []).filter(Boolean),
+    ),
+  );
+  if (!values.length) return null;
+  return (
+    <div
+      className={compact ? "role-badges role-badges-compact" : "role-badges"}
+      aria-label={`User roles: ${values.join(", ")}`}
+    >
+      {values.map((role) => (
+        <span
+          key={role}
+          className={`role-badge role-${role.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`}
+        >
+          {role}
+        </span>
+      ))}
+    </div>
+  );
 }
-type SaleLine={productId:string;quantity:number};
-function DemoPaymentModal({payment,onClose}:{payment:DemoPaymentData;onClose:()=>void}){
-  const [busy,setBusy]=useState(false);const [receiptUrl,setReceiptUrl]=useState('');const [error,setError]=useState('');
-  const provider=payment.provider;const isCard=provider==='Stripe'||provider==='Card';
-  const pay=async(event:FormEvent)=>{event.preventDefault();setBusy(true);setError('');try{const target=payment.saleId?`/sales/${encodeURIComponent(payment.saleId)}/demo-payment`:`/reservations/${encodeURIComponent(payment.reservationId??'')}/demo-payment`;const body=await apiRequest(target,{method:'POST'});setReceiptUrl(body.receiptUrl);setBusy(false);}catch(reason){setError(reason instanceof Error?reason.message:'Demo payment could not be completed.');setBusy(false);}};
-  return <div className="modal-backdrop"><section className="demo-payment-modal" role="dialog" aria-modal="true" aria-label={`${provider} demo checkout`}><button type="button" className="modal-close" onClick={onClose} aria-label="Close"><X/></button>{receiptUrl?<div className="demo-success"><div className="success-check">�</div><span>Payment approved</span><h2>{peso(payment.amountMinor)}</h2><p>Reference {payment.reference}</p><small>This was a simulated payment. No money was charged.</small><div className="modal-actions"><button className="secondary-button" onClick={onClose}>Done</button><button className="primary-button" onClick={()=>window.open(receiptUrl,'_blank','noopener,noreferrer')}>Print receipt</button></div></div>:<><div className="demo-provider"><RallyCourtLogo className="demo-logo"/><div><span>Rally Court secure checkout</span><h2>{provider}</h2></div></div><div className="demo-amount"><span>Amount due</span><strong>{peso(payment.amountMinor)}</strong><small>{payment.reference}</small></div><form onSubmit={pay}>{provider==='GCash'&&<label>GCash mobile number<input type="tel" placeholder="09XX XXX XXXX" pattern="[0-9 +()-]{10,18}" required/></label>}{isCard&&<><label>Card number<input inputMode="numeric" placeholder="4242 4242 4242 4242" required/></label><div className="demo-card-row"><label>Expiry<input placeholder="MM/YY" required/></label><label>CVV<input inputMode="numeric" placeholder="123" required/></label></div></>}{provider==='PayPal'&&<label>PayPal email<input type="email" placeholder="customer@example.com" required/></label>}{provider==='Bank Transfer'&&<div className="demo-bank"><strong>Rally Court Demo Bank</strong><span>Account 0000 1234 5678</span><span>Use {payment.reference} as reference</span></div>}<div className="demo-notice">Demo checkout - no real money will be charged.</div>{error&&<div className="form-error" role="alert">{error}</div>}<div className="modal-actions"><button type="button" className="secondary-button" onClick={onClose}>Cancel</button><button className="primary-button" disabled={busy}>{busy?'Authorizing...':`Pay ${peso(payment.amountMinor)}`}</button></div></form></>}</section></div>;
+const prepareProfilePhoto = (file: File) =>
+  new Promise<string>((resolve, reject) => {
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      reject(new Error("Choose a JPEG, PNG, or WebP image."));
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      reject(new Error("Use a profile image no larger than 5 MB."));
+      return;
+    }
+    const objectUrl = URL.createObjectURL(file);
+    const image = new Image();
+    image.onload = () => {
+      const scale = Math.min(
+        1,
+        1024 / Math.max(image.naturalWidth, image.naturalHeight),
+      );
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+      const context = canvas.getContext("2d");
+      if (!context) {
+        URL.revokeObjectURL(objectUrl);
+        reject(new Error("Your browser could not prepare this image."));
+        return;
+      }
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      URL.revokeObjectURL(objectUrl);
+      resolve(canvas.toDataURL("image/webp", 0.82));
+    };
+    image.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error("The selected file is not a valid image."));
+    };
+    image.src = objectUrl;
+  });
+function ProfileModal({
+  profile,
+  onClose,
+  onUpdated,
+}: {
+  profile: ProfileData;
+  onClose: () => void;
+  onUpdated?: (profile: ProfileData) => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [mine, setMine] = useState(false);
+  const [current, setCurrent] = useState(profile);
+  const [error, setError] = useState("");
+  const qrValue = `${window.location.origin}/profile/${profile.id}`;
+  useEffect(() => {
+    apiRequest("/auth/me")
+      .then((body) => setMine(body.user.id === profile.id))
+      .catch(() => undefined);
+  }, [profile.id]);
+  const save = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setError("");
+    const form = new FormData(event.currentTarget);
+    try {
+      const body = await apiRequest("/profile", {
+        method: "PATCH",
+        body: JSON.stringify({
+          displayName: form.get("displayName"),
+          phone: form.get("phone"),
+          address: form.get("address"),
+          bio: form.get("bio"),
+          birthDate: form.get("birthDate"),
+          avatarUrl: current.avatarUrl ?? "",
+        }),
+      });
+      const updated = { ...current, ...body.data };
+      setCurrent(updated);
+      onUpdated?.(updated);
+      setEditing(false);
+    } catch (reason) {
+      setError(
+        reason instanceof Error ? reason.message : "Unable to update profile.",
+      );
+    }
+  };
+  const choosePhoto = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    setError("");
+    try {
+      const avatarUrl = await prepareProfilePhoto(file);
+      setCurrent((value) => ({ ...value, avatarUrl }));
+    } catch (reason) {
+      setError(
+        reason instanceof Error
+          ? reason.message
+          : "Unable to prepare this image.",
+      );
+      event.target.value = "";
+    }
+  };
+  return (
+    <div className="modal-backdrop">
+      <section
+        className="profile-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-label={`${current.name} profile`}
+      >
+        <button
+          type="button"
+          className="modal-close"
+          onClick={onClose}
+          aria-label="Close"
+        >
+          <X />
+        </button>
+        <div className="profile-hero">
+          {current.avatarUrl ? (
+            <img
+              className="profile-avatar profile-photo"
+              src={current.avatarUrl}
+              alt=""
+            />
+          ) : (
+            <div className="profile-avatar">{initials(current.name)}</div>
+          )}
+          <div>
+            <span className="profile-eyebrow">Rally Court Profile</span>
+            <h2>{current.name}</h2>
+            <p>{current.email}</p>
+            <div className="profile-badges">
+              <RoleBadges roles={current.roles} fallback={current.role} />
+              <span className={`status ${current.status.toLowerCase()}`}>
+                {current.status === "ACTIVE" ? "Active" : current.status}
+              </span>
+            </div>
+            {mine && !editing && (
+              <button
+                className="profile-edit-button"
+                onClick={() => setEditing(true)}
+              >
+                Edit my profile
+              </button>
+            )}
+          </div>
+          <div className="qr-card">
+            <QRCode
+              value={qrValue}
+              size={116}
+              bgColor="#ffffff"
+              fgColor="#10182b"
+            />
+            <small>Scan profile ID</small>
+          </div>
+        </div>
+        {editing ? (
+          <form className="profile-form" onSubmit={save}>
+            <label>
+              Profile photo
+              <input
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                onChange={choosePhoto}
+              />
+            </label>
+            <label>
+              Full name
+              <input name="displayName" defaultValue={current.name} required />
+            </label>
+            <label>
+              Phone
+              <input name="phone" defaultValue={current.phone} />
+            </label>
+            <label>
+              Birth date
+              <input
+                name="birthDate"
+                type="date"
+                defaultValue={current.birthDate?.slice(0, 10)}
+              />
+            </label>
+            <label className="wide">
+              Address
+              <input name="address" defaultValue={current.address} />
+            </label>
+            <label className="wide">
+              About me
+              <textarea name="bio" defaultValue={current.bio} />
+            </label>
+            {error && <div className="form-error wide">{error}</div>}
+            <div className="modal-actions wide">
+              <button
+                type="button"
+                className="secondary-button"
+                onClick={() => setEditing(false)}
+              >
+                Cancel
+              </button>
+              <button className="primary-button">Save profile</button>
+            </div>
+          </form>
+        ) : (
+          <div className="profile-details">
+            <article>
+              <span>Phone</span>
+              <strong>{current.phone || "Not provided"}</strong>
+            </article>
+            <article>
+              <span>Classification</span>
+              <strong>{current.classification || "User"}</strong>
+            </article>
+            <article>
+              <span>Reservations</span>
+              <strong>{current.reservations ?? 0}</strong>
+            </article>
+            <article>
+              <span>Total spent</span>
+              <strong>{peso(current.totalSpentMinor ?? 0)}</strong>
+            </article>
+            <article>
+              <span>Member since</span>
+              <strong>
+                {current.joinedAt
+                  ? formatLongDate(current.joinedAt)
+                  : "Rally Court member"}
+              </strong>
+            </article>
+            <article>
+              <span>Profile ID</span>
+              <strong className="profile-id">{current.id}</strong>
+            </article>
+            {current.address && (
+              <article>
+                <span>Address</span>
+                <strong>{current.address}</strong>
+              </article>
+            )}
+            {current.bio && (
+              <article>
+                <span>About</span>
+                <strong>{current.bio}</strong>
+              </article>
+            )}
+          </div>
+        )}
+      </section>
+    </div>
+  );
 }
-function SaleModal({products,onClose,onSave}:{products:Product[];onClose:()=>void;onSave:(values:{customerEmail:string;paymentMethod:string;items:SaleLine[];cashReceived?:number})=>Promise<unknown>}){const [lines,setLines]=useState<SaleLine[]>([{productId:'',quantity:1}]);const [customerEmail,setCustomerEmail]=useState('');const [paymentMethod,setPaymentMethod]=useState('GCash');const [cashReceived,setCashReceived]=useState('');const [busy,setBusy]=useState(false);const [error,setError]=useState('');const productById=new Map(products.map(product=>[product.id,product]));const total=lines.reduce((sum,line)=>sum+(productById.get(line.productId)?.priceMinor??0)*line.quantity,0);const cashReceivedMinor=Math.round((Number(cashReceived)||0)*100);const changeMinor=Math.max(0,cashReceivedMinor-total);const update=(index:number,patch:Partial<SaleLine>)=>setLines(current=>current.map((line,i)=>i===index?{...line,...patch}:line));const submit=async(event:FormEvent)=>{event.preventDefault();setBusy(true);setError('');try{await onSave({customerEmail,paymentMethod,items:lines,...(paymentMethod==='Cash'?{cashReceived:cashReceivedMinor}: {})});}catch(reason){setError(reason instanceof Error?reason.message:'Unable to complete sale.');setBusy(false);}};return <div className="modal-backdrop"><section className="sale-modal create-modal" role="dialog" aria-modal="true" aria-label="New sale"><button type="button" className="modal-close" onClick={onClose} aria-label="Close"><X/></button><div className="sale-title"><div><span>Point of Sale</span><h2>New Sale</h2></div><strong>{peso(total)}</strong></div><form onSubmit={submit}><label>Customer Email <small>(optional for walk-in)</small><input type="email" value={customerEmail} onChange={event=>setCustomerEmail(event.target.value)} placeholder="customer@example.com"/></label><div className="sale-grid-heading"><strong>Sale Items</strong><button type="button" className="secondary-button add-line" onClick={()=>setLines(current=>[...current,{productId:'',quantity:1}])}><Plus/> Add item</button></div><div className="sale-grid"><div className="sale-grid-header"><span>Product</span><span>Stock</span><span>Price</span><span>Qty</span><span>Total</span><span/></div>{lines.map((line,index)=>{const product=productById.get(line.productId);return <div className="sale-line" key={index}><div className="product-select">{product?.imageUrl?<img src={product.imageUrl} alt=""/>:<span><Package/></span>}<select aria-label={`Product ${index+1}`} value={line.productId} onChange={event=>update(index,{productId:event.target.value})} required><option value="">Select product</option>{products.map(item=><option value={item.id} key={item.id}>{item.name} - {item.barcode||item.sku}</option>)}</select></div><span data-label="Stock">{product?.stockQuantity??0}</span><span data-label="Price">{peso(product?.priceMinor??0)}</span><input aria-label={`Quantity ${index+1}`} type="number" min="1" max={product?.stockQuantity??1} value={line.quantity} onChange={event=>update(index,{quantity:Number(event.target.value)})} required/><strong data-label="Total">{peso((product?.priceMinor??0)*line.quantity)}</strong><button type="button" className="remove-line" onClick={()=>setLines(current=>current.filter((_,i)=>i!==index))} title="Remove item"><Trash2/></button></div>})}</div><div className="checkout-row"><label>Payment Method<select value={paymentMethod} onChange={event=>setPaymentMethod(event.target.value)}><option>Cash</option><option>Account Credit</option><option>GCash</option><option>Stripe</option><option>Card</option><option>PayPal</option><option>Bank Transfer</option></select></label><div className="checkout-total"><span>Grand total</span><strong>{peso(total)}</strong></div></div>{paymentMethod==='Cash'&&<div className="cash-tender"><label>Cash received<input type="number" min={total/100} step="0.01" value={cashReceived} onChange={event=>setCashReceived(event.target.value)} placeholder="0.00" required autoFocus/></label><div><span>Change due</span><strong>{peso(changeMinor)}</strong><small>{cashReceivedMinor<total?'Enter enough cash to complete the sale.':'Drawer and receipt are ready.'}</small></div></div>}{error&&<div className="form-error" role="alert">{error}</div>}<div className="modal-actions"><button type="button" className="secondary-button" onClick={onClose}>Cancel</button><button className="primary-button" disabled={busy||!products.length||!lines.length||lines.some(line=>!line.productId||line.quantity<1)||(paymentMethod==='Cash'&&cashReceivedMinor<total)}>{busy?'Processing...':'Complete payment'}</button></div></form></section></div>}
-function PagePanel({title,action,onAction,children}:{title:string;action?:string;onAction?:()=>void;children:ReactNode}) { return <section className="page-panel" data-title={title}><div className="panel-heading"><h2>{title}</h2>{action&&<button className="primary-button" onClick={onAction}>+ {action}</button>}</div>{children}</section>; }
-function DataTable({headers,rows=[]}:{headers:string[];rows?:string[][]}) { return <div className="table-wrap"><table><thead><tr>{headers.map(header=><th key={header}>{header}</th>)}</tr></thead><tbody>{rows.length?rows.map((row,index)=><tr key={index}>{row.map((cell,i)=><td key={i}>{cell}</td>)}</tr>):<tr><td className="table-empty" colSpan={headers.length}>No records found</td></tr>}</tbody></table></div>; }
-function EmptyState({title,text}:{title:string;text:string}) { return <div className="empty"><CalendarDays /><strong>{title}</strong><span>{text}</span></div>; }
-function QuickCreateModal({title,fields,onClose,onSave}:{title:string;fields:ApiField[];onClose:()=>void;onSave:(values:Record<string,string>)=>Promise<void>}){const [busy,setBusy]=useState(false);const [error,setError]=useState('');const submit=async(event:FormEvent<HTMLFormElement>)=>{event.preventDefault();setBusy(true);setError('');const form=new FormData(event.currentTarget);try{await onSave(Object.fromEntries(fields.map(field=>[field.name,String(form.get(field.name)??'')])));}catch(reason){setError(reason instanceof Error?reason.message:'Unable to save.');setBusy(false);}};return <div className="modal-backdrop"><section className="timeout-modal create-modal" role="dialog" aria-modal="true" aria-label={title}><button type="button" className="modal-close" onClick={onClose} aria-label="Close">x</button><h2>{title}</h2><form onSubmit={submit}>{fields.map(field=><label key={field.name}>{field.label}{field.options?<select name={field.name} required>{field.options.map(option=>typeof option==='string'?<option key={option} value={option}>{option}</option>:<option key={option.value} value={option.value}>{option.label}</option>)}</select>:<input name={field.name} type={field.type??'text'} placeholder={field.placeholder} required={!field.label.includes('optional')} min={field.type==='number'?'0':undefined}/>}</label>)}{error&&<div className="form-error" role="alert">{error}</div>}<div className="modal-actions"><button type="button" className="secondary-button" onClick={onClose} disabled={busy}>Cancel</button><button className="primary-button" disabled={busy}>{busy?'Saving...':'Save'}</button></div></form></section></div>}
+type SaleLine = { productId: string; quantity: number };
+function DemoPaymentModal({
+  payment,
+  onClose,
+}: {
+  payment: DemoPaymentData;
+  onClose: () => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [receiptUrl, setReceiptUrl] = useState("");
+  const [error, setError] = useState("");
+  const provider = payment.provider;
+  const isCard = provider === "Stripe" || provider === "Card";
+  const pay = async (event: FormEvent) => {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      const target = payment.saleId
+        ? `/sales/${encodeURIComponent(payment.saleId)}/demo-payment`
+        : `/reservations/${encodeURIComponent(payment.reservationId ?? "")}/demo-payment`;
+      const body = await apiRequest(target, { method: "POST" });
+      setReceiptUrl(body.receiptUrl);
+      if (payment.reservationId) {
+        window.dispatchEvent(new Event("rallycourt:reservations-changed"));
+      }
+      setBusy(false);
+    } catch (reason) {
+      setError(
+        reason instanceof Error
+          ? reason.message
+          : "Demo payment could not be completed.",
+      );
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="modal-backdrop">
+      <section
+        className="demo-payment-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-label={`${provider} demo checkout`}
+      >
+        <button
+          type="button"
+          className="modal-close"
+          onClick={onClose}
+          aria-label="Close"
+        >
+          <X />
+        </button>
+        {receiptUrl ? (
+          <div className="demo-success">
+            <div className="success-check">✓</div>
+            <span>Payment approved</span>
+            <h2>{peso(payment.amountMinor)}</h2>
+            <p>Reference {payment.reference}</p>
+            <small>This was a simulated payment. No money was charged.</small>
+            <div className="modal-actions">
+              <button className="secondary-button" onClick={onClose}>
+                Done
+              </button>
+              <button
+                className="primary-button"
+                onClick={() =>
+                  window.open(receiptUrl, "_blank", "noopener,noreferrer")
+                }
+              >
+                Print receipt
+              </button>
+            </div>
+          </div>
+        ) : (
+          <>
+            <div className="demo-provider">
+              <RallyCourtLogo className="demo-logo" />
+              <div>
+                <span>Rally Court secure checkout</span>
+                <h2>{provider}</h2>
+              </div>
+            </div>
+            <div className="demo-amount">
+              <span>Amount due</span>
+              <strong>{peso(payment.amountMinor)}</strong>
+              <small>{payment.reference}</small>
+            </div>
+            <form onSubmit={pay}>
+              {provider === "GCash" && (
+                <label>
+                  GCash mobile number
+                  <input
+                    type="tel"
+                    placeholder="09XX XXX XXXX"
+                    pattern="[0-9 +()-]{10,18}"
+                    required
+                  />
+                </label>
+              )}
+              {isCard && (
+                <>
+                  <label>
+                    Card number
+                    <input
+                      inputMode="numeric"
+                      placeholder="4242 4242 4242 4242"
+                      required
+                    />
+                  </label>
+                  <div className="demo-card-row">
+                    <label>
+                      Expiry
+                      <input placeholder="MM/YY" required />
+                    </label>
+                    <label>
+                      CVV
+                      <input inputMode="numeric" placeholder="123" required />
+                    </label>
+                  </div>
+                </>
+              )}
+              {provider === "PayPal" && (
+                <label>
+                  PayPal email
+                  <input
+                    type="email"
+                    placeholder="customer@example.com"
+                    required
+                  />
+                </label>
+              )}
+              {provider === "Bank Transfer" && (
+                <div className="demo-bank">
+                  <strong>Rally Court Demo Bank</strong>
+                  <span>Account 0000 1234 5678</span>
+                  <span>Use {payment.reference} as reference</span>
+                </div>
+              )}
+              <div className="demo-notice">
+                Demo checkout — no real money will be charged.
+              </div>
+              {error && (
+                <div className="form-error" role="alert">
+                  {error}
+                </div>
+              )}
+              <div className="modal-actions">
+                <button
+                  type="button"
+                  className="secondary-button"
+                  onClick={onClose}
+                >
+                  Cancel
+                </button>
+                <button className="primary-button" disabled={busy}>
+                  {busy ? "Authorizing..." : `Pay ${peso(payment.amountMinor)}`}
+                </button>
+              </div>
+            </form>
+          </>
+        )}
+      </section>
+    </div>
+  );
+}
+function SaleModal({
+  products,
+  onClose,
+  onSave,
+}: {
+  products: Product[];
+  onClose: () => void;
+  onSave: (values: {
+    customerEmail: string;
+    paymentMethod: string;
+    items: SaleLine[];
+    cashReceived?: number;
+  }) => Promise<unknown>;
+}) {
+  const [lines, setLines] = useState<SaleLine[]>([
+    { productId: "", quantity: 1 },
+  ]);
+  const [customerEmail, setCustomerEmail] = useState("");
+  const [paymentMethod, setPaymentMethod] = useState("GCash");
+  const [cashReceived, setCashReceived] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const productById = new Map(products.map((product) => [product.id, product]));
+  const total = lines.reduce(
+    (sum, line) =>
+      sum + (productById.get(line.productId)?.priceMinor ?? 0) * line.quantity,
+    0,
+  );
+  const cashReceivedMinor = Math.round((Number(cashReceived) || 0) * 100);
+  const changeMinor = Math.max(0, cashReceivedMinor - total);
+  const update = (index: number, patch: Partial<SaleLine>) =>
+    setLines((current) =>
+      current.map((line, i) => (i === index ? { ...line, ...patch } : line)),
+    );
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      await onSave({
+        customerEmail,
+        paymentMethod,
+        items: lines,
+        ...(paymentMethod === "Cash"
+          ? { cashReceived: cashReceivedMinor }
+          : {}),
+      });
+    } catch (reason) {
+      setError(
+        reason instanceof Error ? reason.message : "Unable to complete sale.",
+      );
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="modal-backdrop">
+      <section
+        className="sale-modal create-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-label="New sale"
+      >
+        <button
+          type="button"
+          className="modal-close"
+          onClick={onClose}
+          aria-label="Close"
+        >
+          <X />
+        </button>
+        <div className="sale-title">
+          <div>
+            <span>Point of Sale</span>
+            <h2>New Sale</h2>
+          </div>
+          <strong>{peso(total)}</strong>
+        </div>
+        <form onSubmit={submit}>
+          <label>
+            Customer Email <small>(optional for walk-in)</small>
+            <input
+              type="email"
+              value={customerEmail}
+              onChange={(event) => setCustomerEmail(event.target.value)}
+              placeholder="customer@example.com"
+            />
+          </label>
+          <div className="sale-grid-heading">
+            <strong>Sale Items</strong>
+            <button
+              type="button"
+              className="secondary-button add-line"
+              onClick={() =>
+                setLines((current) => [
+                  ...current,
+                  { productId: "", quantity: 1 },
+                ])
+              }
+            >
+              <Plus /> Add item
+            </button>
+          </div>
+          <div className="sale-grid">
+            <div className="sale-grid-header">
+              <span>Product</span>
+              <span>Stock</span>
+              <span>Price</span>
+              <span>Qty</span>
+              <span>Total</span>
+              <span />
+            </div>
+            {lines.map((line, index) => {
+              const product = productById.get(line.productId);
+              return (
+                <div className="sale-line" key={index}>
+                  <div className="product-select">
+                    {product?.imageUrl ? (
+                      <img src={product.imageUrl} alt="" />
+                    ) : (
+                      <span>
+                        <Package />
+                      </span>
+                    )}
+                    <select
+                      aria-label={`Product ${index + 1}`}
+                      value={line.productId}
+                      onChange={(event) =>
+                        update(index, { productId: event.target.value })
+                      }
+                      required
+                    >
+                      <option value="">Select product</option>
+                      {products.map((item) => (
+                        <option value={item.id} key={item.id}>
+                          {item.name} - {item.barcode || item.sku}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <span data-label="Stock">{product?.stockQuantity ?? 0}</span>
+                  <span data-label="Price">
+                    {peso(product?.priceMinor ?? 0)}
+                  </span>
+                  <input
+                    aria-label={`Quantity ${index + 1}`}
+                    type="number"
+                    min="1"
+                    max={product?.stockQuantity ?? 1}
+                    value={line.quantity}
+                    onChange={(event) =>
+                      update(index, { quantity: Number(event.target.value) })
+                    }
+                    required
+                  />
+                  <strong data-label="Total">
+                    {peso((product?.priceMinor ?? 0) * line.quantity)}
+                  </strong>
+                  <button
+                    type="button"
+                    className="remove-line"
+                    onClick={() =>
+                      setLines((current) =>
+                        current.filter((_, i) => i !== index),
+                      )
+                    }
+                    title="Remove item"
+                  >
+                    <Trash2 />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+          <div className="checkout-row">
+            <label>
+              Payment Method
+              <select
+                value={paymentMethod}
+                onChange={(event) => setPaymentMethod(event.target.value)}
+              >
+                <option>Cash</option>
+                <option>Account Credit</option>
+                <option>GCash</option>
+                <option>Stripe</option>
+                <option>Card</option>
+                <option>PayPal</option>
+                <option>Bank Transfer</option>
+              </select>
+            </label>
+            <div className="checkout-total">
+              <span>Grand total</span>
+              <strong>{peso(total)}</strong>
+            </div>
+          </div>
+          {paymentMethod === "Cash" && (
+            <div className="cash-tender">
+              <label>
+                Cash received
+                <input
+                  type="number"
+                  min={total / 100}
+                  step="0.01"
+                  value={cashReceived}
+                  onChange={(event) => setCashReceived(event.target.value)}
+                  placeholder="0.00"
+                  required
+                  autoFocus
+                />
+              </label>
+              <div>
+                <span>Change due</span>
+                <strong>{peso(changeMinor)}</strong>
+                <small>
+                  {cashReceivedMinor < total
+                    ? "Enter enough cash to complete the sale."
+                    : "Drawer and receipt are ready."}
+                </small>
+              </div>
+            </div>
+          )}
+          {error && (
+            <div className="form-error" role="alert">
+              {error}
+            </div>
+          )}
+          <div className="modal-actions">
+            <button
+              type="button"
+              className="secondary-button"
+              onClick={onClose}
+            >
+              Cancel
+            </button>
+            <button
+              className="primary-button"
+              disabled={
+                busy ||
+                !products.length ||
+                !lines.length ||
+                lines.some((line) => !line.productId || line.quantity < 1) ||
+                (paymentMethod === "Cash" && cashReceivedMinor < total)
+              }
+            >
+              {busy ? "Processing..." : "Complete payment"}
+            </button>
+          </div>
+        </form>
+      </section>
+    </div>
+  );
+}
+function PagePanel({
+  title,
+  action,
+  onAction,
+  children,
+}: {
+  title: string;
+  action?: string;
+  onAction?: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <section className="page-panel" data-title={title}>
+      <div className="panel-heading">
+        <h2>{title}</h2>
+        {action && (
+          <button className="primary-button" onClick={onAction}>
+            + {action}
+          </button>
+        )}
+      </div>
+      {children}
+    </section>
+  );
+}
+function DataTable({
+  headers,
+  rows = [],
+}: {
+  headers: string[];
+  rows?: string[][];
+}) {
+  return (
+    <div className="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            {headers.map((header) => (
+              <th key={header}>{header}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.length ? (
+            rows.map((row, index) => (
+              <tr key={index}>
+                {row.map((cell, i) => (
+                  <td key={i}>{cell}</td>
+                ))}
+              </tr>
+            ))
+          ) : (
+            <tr>
+              <td className="table-empty" colSpan={headers.length}>
+                No records found
+              </td>
+            </tr>
+          )}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+function EmptyState({ title, text }: { title: string; text: string }) {
+  return (
+    <div className="empty">
+      <CalendarDays />
+      <strong>{title}</strong>
+      <span>{text}</span>
+    </div>
+  );
+}
+function QuickCreateModal({
+  title,
+  fields,
+  onClose,
+  onSave,
+}: {
+  title: string;
+  fields: ApiField[];
+  onClose: () => void;
+  onSave: (values: Record<string, string>) => Promise<void>;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    const form = new FormData(event.currentTarget);
+    try {
+      await onSave(
+        Object.fromEntries(
+          fields.map((field) => [
+            field.name,
+            String(form.get(field.name) ?? ""),
+          ]),
+        ),
+      );
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Unable to save.");
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="modal-backdrop">
+      <section
+        className="timeout-modal create-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+      >
+        <button
+          type="button"
+          className="modal-close"
+          onClick={onClose}
+          aria-label="Close"
+        >
+          x
+        </button>
+        <h2>{title}</h2>
+        <form onSubmit={submit}>
+          {fields.map((field) => (
+            <label key={field.name}>
+              {field.label}
+              {field.options ? (
+                <select name={field.name} required>
+                  {field.options.map((option) =>
+                    typeof option === "string" ? (
+                      <option key={option} value={option}>
+                        {option}
+                      </option>
+                    ) : (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ),
+                  )}
+                </select>
+              ) : (
+                <input
+                  name={field.name}
+                  type={field.type ?? "text"}
+                  placeholder={field.placeholder}
+                  required={!field.label.includes("optional")}
+                  min={field.type === "number" ? "0" : undefined}
+                />
+              )}
+            </label>
+          ))}
+          {error && (
+            <div className="form-error" role="alert">
+              {error}
+            </div>
+          )}
+          <div className="modal-actions">
+            <button
+              type="button"
+              className="secondary-button"
+              onClick={onClose}
+              disabled={busy}
+            >
+              Cancel
+            </button>
+            <button className="primary-button" disabled={busy}>
+              {busy ? "Saving..." : "Save"}
+            </button>
+          </div>
+        </form>
+      </section>
+    </div>
+  );
+}

@@ -1,5 +1,13 @@
 # Rally Court Web AI Brain
 
+## Reservation actions
+
+- Reservation references are clickable and eligible records expose Edit and Cancel controls.
+- Eligibility is returned by the API; the browser must not independently grant modification rights.
+- Customer edits move the schedule while preserving duration and paid amounts.
+- Cancellation confirmation displays the administrator-configured deduction and the resulting account credit.
+- Administrators manage these values under Settings > Reservation policy.
+
 ## Authenticated role visibility
 
 - Display the signed-in user's authenticated role or roles beneath their name in the sidebar account card.

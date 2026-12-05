@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-05
+
+- Added reservation Edit/Cancel controls and Reservation policy settings.
+
 ## 0.1.3 - 2026-12-05
 
 - Added a collapsible 12-month Year view to Reservations.
